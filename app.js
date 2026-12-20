@@ -83,7 +83,9 @@
     notifiedPlaceIds: new Set(),
     dismissedNearbyId: null,
     highlightedPlaceId: null,
-    editingBookingQrData: null
+    editingBookingQrData: null,
+    editingBookingPdfData: null,
+    editingBookingPdfName: ""
   };
 
   if (!Array.isArray(state.bookings) || state.bookings.length === 0) {
@@ -227,19 +229,52 @@
     dLng = (dLng * 180.0) / ((a / sqrtMagic) * Math.cos(radLat) * PI);
     return { lat: +(lat + dLat).toFixed(6), lng: +(lng + dLng).toFixed(6) };
   }
+  const IS_IOS = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  const IS_MOBILE = IS_IOS || IS_ANDROID;
+
+  function linkAttrs(url, forceSameWindowOnMobile = false) {
+    if (!url || url === "#") return "";
+    if (!/^https?:\/\//i.test(url)) return "";
+    if (forceSameWindowOnMobile && IS_MOBILE) return "";
+    return 'target="_blank" rel="noopener"';
+  }
+  function buildAmapPlaceUrl(point) {
+    if (!point) return "#";
+    const gcj = wgs84ToGcj02(point.lat, point.lng);
+    const label = point.nameZh || point.nameEn;
+    if (IS_IOS) {
+      return `iosamap://viewMap?sourceApplication=MacauTrip&poiname=${encodeURIComponent(label)}&lat=${gcj.lat}&lon=${gcj.lng}&dev=0`;
+    }
+    if (IS_ANDROID) {
+      return `androidamap://viewMap?sourceApplication=MacauTrip&poiname=${encodeURIComponent(label)}&lat=${gcj.lat}&lon=${gcj.lng}&dev=0`;
+    }
+    return `https://uri.amap.com/marker?position=${gcj.lng},${gcj.lat}&name=${encodeURIComponent(label)}&src=macau-trip&callnative=1`;
+  }
   function buildAmapRouteUrl(fromPoint, toPoint, mode) {
     if (!toPoint) return "#";
+    if (!fromPoint) return buildAmapPlaceUrl(toPoint);
     const toGcj = wgs84ToGcj02(toPoint.lat, toPoint.lng);
     const toLabel = toPoint.nameZh || toPoint.nameEn;
-    if (!fromPoint) {
-      return `https://uri.amap.com/marker?position=${toGcj.lng},${toGcj.lat}&name=${encodeURIComponent(toLabel)}&src=macau-trip&callnative=1`;
-    }
     const fromGcj = wgs84ToGcj02(fromPoint.lat, fromPoint.lng);
     const fromLabel = fromPoint.nameZh || fromPoint.nameEn;
     let amapMode = "car";
-    if (mode === "walk" || mode === "cable") amapMode = "walk";
-    else if (mode === "bus" || mode === "coach") amapMode = "bus";
+    let t = 0;
+    if (mode === "walk" || mode === "cable") { amapMode = "walk"; t = 2; }
+    else if (mode === "bus" || mode === "coach") { amapMode = "bus"; t = 1; }
+    if (IS_IOS) {
+      return `iosamap://path?sourceApplication=MacauTrip&slat=${fromGcj.lat}&slon=${fromGcj.lng}&sname=${encodeURIComponent(fromLabel)}&dlat=${toGcj.lat}&dlon=${toGcj.lng}&dname=${encodeURIComponent(toLabel)}&dev=0&t=${t}`;
+    }
+    if (IS_ANDROID) {
+      return `amapuri://route/plan/?sourceApplication=MacauTrip&slat=${fromGcj.lat}&slon=${fromGcj.lng}&sname=${encodeURIComponent(fromLabel)}&dlat=${toGcj.lat}&dlon=${toGcj.lng}&dname=${encodeURIComponent(toLabel)}&dev=0&t=${t}`;
+    }
     return `https://uri.amap.com/navigation?from=${fromGcj.lng},${fromGcj.lat},${encodeURIComponent(fromLabel)}&to=${toGcj.lng},${toGcj.lat},${encodeURIComponent(toLabel)}&mode=${amapMode}&policy=0&src=macau-trip&callnative=1`;
+  }
+  function buildUberUrl(toPoint) {
+    if (!toPoint) return "#";
+    const nick = toPoint.nameEn || toPoint.nameZh || "Macau";
+    const addr = toPoint.nameZh ? `${toPoint.nameEn}, ${toPoint.nameZh}, Macau` : `${nick}, Macau`;
+    return `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=${toPoint.lat}&dropoff[longitude]=${toPoint.lng}&dropoff[nickname]=${encodeURIComponent(nick)}&dropoff[formatted_address]=${encodeURIComponent(addr)}`;
   }
   function getDistanceToPlace(place) {
     if (!state.currentCoords || !place) return null;
@@ -331,12 +366,16 @@
   /* -------------------- Header -------------------- */
   function renderHeader() {
     document.getElementById("hdr-title").textContent = DATA.meta.titleEn;
-    document.getElementById("hdr-sub").textContent = `${DATA.meta.datesEn} · ${DATA.meta.titleZh}`;
-    document.getElementById("hdr-meta").innerHTML = `
+    document.getElementById("hdr-sub").textContent = DATA.meta.datesShortEn || "Dec 26–28, 2026";
+    const metaEl = document.getElementById("hdr-meta");
+    metaEl.innerHTML = `
       <span class="meta-chip">${esc(DATA.meta.hotel.nameEn)}</span>
-      <span class="meta-chip">#${esc(DATA.meta.hotel.confirmation)}</span>
-      <span class="meta-chip">${esc(DATA.meta.partyEn)}</span>
+      <button type="button" class="meta-chip meta-chip-link" data-open-booking-doc="bk-hotel">#${esc(DATA.meta.hotel.confirmation)} PDF ↗</button>
     `;
+    const bkBtn = metaEl.querySelector('[data-open-booking-doc]');
+    if (bkBtn) {
+      bkBtn.addEventListener("click", () => openBookingDocument(bkBtn.dataset.openBookingDoc));
+    }
   }
 
   /* -------------------- Proximity Bar & Simulation -------------------- */
@@ -594,7 +633,6 @@
         <div class="do-area">${esc(day.areaEn)} · ${esc(day.areaZh)}</div>
         <div class="do-count">✓ ${done} / ${total}</div>
       </div>
-      <div class="do-desc">${esc(day.summaryEn)}<br><span style="opacity:.86">${esc(day.summaryZh)}</span></div>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
     `;
 
@@ -604,8 +642,8 @@
       <div class="alert-item ${esc(a.type)}">
         <span class="alert-icon">${alertIcon(a.type)}</span>
         <div>
-          <div>${esc(a.textEn)}</div>
-          <span class="alert-zh">${esc(a.textZh)}</span>
+          ${a.textEn ? `<div>${esc(a.textEn)}</div>` : ""}
+          ${a.textZh ? (a.textEn ? `<span class="alert-zh">${esc(a.textZh)}</span>` : `<div>${esc(a.textZh)}</div>`) : ""}
         </div>
       </div>`
       )
@@ -635,15 +673,26 @@
               ${s.transportOptions
                 .map((t) => {
                   const amapUrl = buildAmapRouteUrl(fromPoint, place, t.mode);
-                  return `<a class="tr-chip" href="${esc(amapUrl)}" target="_blank" rel="noopener" title="Open route in Amap (高德地圖)">${MODE_ICONS[t.mode] || ICONS.nav}<span>${esc(t.textEn)}</span><span class="tr-amap">高德 ↗</span></a>`;
+                  const chip = `<a class="tr-chip" href="${esc(amapUrl)}" ${linkAttrs(amapUrl)} title="Open route in Amap app (高德地圖)">${MODE_ICONS[t.mode] || ICONS.nav}<span>${esc(t.textEn)}</span><span class="tr-amap">高德 ↗</span></a>`;
+                  if (t.mode === "taxi" && place) {
+                    const uberUrl = buildUberUrl(place);
+                    return `<span class="tr-taxi-pair">${chip}<a class="tr-uber-btn" href="${esc(uberUrl)}" ${linkAttrs(uberUrl, true)} title="Open Uber app with destination set">Uber ↗</a></span>`;
+                  }
+                  return chip;
                 })
                 .join("")}
             </div>`
           : "";
 
         const badgesHtml = (s.badges || [])
-          .map((b) => `<span class="badge ${esc(b.type)}">${esc(b.labelEn)}</span>`)
+          .map((b) =>
+            b.bookingId
+              ? `<button type="button" class="badge ${esc(b.type)} badge-link" data-open-booking-doc="${esc(b.bookingId)}">${esc(b.labelEn)} ↗</button>`
+              : `<span class="badge ${esc(b.type)}">${esc(b.labelEn)}</span>`
+          )
           .join("");
+
+        const amapPlaceUrl = place ? buildAmapPlaceUrl(place) : "#";
 
         const isLast = idx === day.stops.length - 1;
         const dotCls = isVisited ? "done" : s.kind === "hotel" ? "hotel" : "";
@@ -672,7 +721,7 @@
             ${s.notesEn ? `<div class="stop-notes">${esc(s.notesEn)}${s.notesZh ? `<span class="zh">${esc(s.notesZh)}</span>` : ""}</div>` : ""}
             <div class="stop-actions">
               ${place ? `<button class="btn btn-primary btn-sm" data-action="place" data-place-id="${esc(place.id)}" type="button">Details</button>` : ""}
-              ${place ? `<a class="btn btn-outline btn-sm" href="${esc(place.mapsUrl)}" target="_blank" rel="noopener">${ICONS.nav} Maps</a>` : ""}
+              ${place ? `<a class="btn btn-outline btn-sm" href="${esc(amapPlaceUrl)}" ${linkAttrs(amapPlaceUrl)} title="Open in Amap app">${ICONS.nav} Maps</a>` : ""}
               ${place ? `<button class="btn btn-pine btn-sm" data-action="expense" data-place-id="${esc(place.id)}" type="button">Log Expense</button>` : ""}
             </div>
           </div>
@@ -684,10 +733,16 @@
     listEl.querySelectorAll(".stop-card").forEach((card) => {
       const id = card.dataset.id;
       card.querySelector('[data-action="toggle"]').addEventListener("click", (e) => {
-        if (e.target.closest('[data-action="visit"]')) return;
+        if (e.target.closest('[data-action="visit"]') || e.target.closest('[data-open-booking-doc]')) return;
         if (state.expandedStopIds.has(id)) state.expandedStopIds.delete(id);
         else state.expandedStopIds.add(id);
         card.classList.toggle("expanded");
+      });
+      card.querySelectorAll('[data-open-booking-doc]').forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openBookingDocument(btn.dataset.openBookingDoc);
+        });
       });
       card.querySelector('[data-action="visit"]').addEventListener("click", (e) => {
         e.stopPropagation();
@@ -823,7 +878,7 @@
           ${zonesHtml}
           ${gotchasHtml}
           <div class="stop-actions">
-            <a class="btn btn-primary btn-sm" href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">${ICONS.nav} Maps</a>
+            <a class="btn btn-primary btn-sm" href="${esc(buildAmapPlaceUrl(p))}" ${linkAttrs(buildAmapPlaceUrl(p))} title="Open in Amap app">${ICONS.nav} Maps</a>
             <button class="btn btn-pine btn-sm" data-action="expense" type="button">Log Expense</button>
             <button class="btn btn-outline btn-sm" data-action="copy-zh" type="button">${ICONS.copy} 中文名</button>
             ${p.extUrl ? `<a class="btn btn-outline btn-sm" href="${esc(p.extUrl)}" target="_blank" rel="noopener">Official ↗</a>` : ""}
@@ -897,6 +952,17 @@
                     <div style="font-size:11px;color:var(--muted)">Tap image to show fullscreen at gate</div>
                   </div>
                   <button class="btn btn-primary btn-sm" data-action="view-qr" type="button">View</button>
+                </div>`
+              : ""
+          }
+          ${
+            b.pdfData
+              ? `<div class="qr-preview-row">
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12px;font-weight:700;color:var(--ink)">📄 PDF Saved Offline</div>
+                    <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.pdfName || "booking.pdf")}</div>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-action="view-pdf" type="button">View PDF</button>
                 </div>`
               : ""
           }
@@ -979,6 +1045,10 @@
         if (b?.qrImage) openQrViewer(b);
       });
     });
+    container.querySelectorAll('[data-action="view-pdf"]').forEach((el) => {
+      const card = el.closest("[data-id]");
+      el.addEventListener("click", () => openBookingDocument(card.dataset.id));
+    });
     container.querySelectorAll('[data-action="place"]').forEach((btn) => {
       btn.addEventListener("click", () => jumpToPlace(btn.dataset.placeId, false));
     });
@@ -1017,6 +1087,66 @@
     });
   }
 
+  function dataUrlToBlob(dataUrl, fallbackType = "application/pdf") {
+    const parts = String(dataUrl).split(",");
+    if (parts.length < 2) return null;
+    const mimeMatch = parts[0].match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : fallbackType;
+    const bstr = atob(parts[1]);
+    const u8 = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+    return new Blob([u8], { type: mime });
+  }
+
+  function openPdfViewer(booking) {
+    const blob = dataUrlToBlob(booking.pdfData, "application/pdf");
+    if (!blob) {
+      showToast("Could not read saved PDF");
+      return;
+    }
+    const blobUrl = URL.createObjectURL(blob);
+    const fname = booking.pdfName || `${booking.id}.pdf`;
+    document.getElementById("modal-title").textContent = `${booking.titleEn} • PDF`;
+    document.getElementById("modal-body").innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:12px;color:var(--muted);word-break:break-all">📄 ${esc(fname)}${booking.ref ? ` • Ref #${esc(booking.ref)}` : ""}</div>
+        <div style="display:flex;gap:8px">
+          <a class="btn btn-primary btn-sm" style="flex:1;justify-content:center" href="${esc(blobUrl)}" target="_blank" rel="noopener">Open Booking PDF ↗</a>
+          <a class="btn btn-outline btn-sm" style="flex:1;justify-content:center" href="${esc(blobUrl)}" download="${esc(fname)}">Download</a>
+        </div>
+        <iframe src="${esc(blobUrl)}" title="Booking PDF preview" style="width:100%;height:52vh;border:1px solid #E5E5EA;border-radius:12px;background:#FFFFFF"></iframe>
+        <button class="btn btn-outline" style="width:100%" id="btn-close-pdf" type="button">Done</button>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.add("open");
+    document.getElementById("btn-close-pdf").addEventListener("click", closeModal);
+  }
+
+  function openBookingDocument(bookingId) {
+    const b = state.bookings.find((x) => x.id === bookingId);
+    if (b?.pdfData) {
+      const blob = dataUrlToBlob(b.pdfData, "application/pdf");
+      if (blob) {
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, "_blank", "noopener");
+        if (!win) openPdfViewer(b);
+        return;
+      }
+      openPdfViewer(b);
+      return;
+    }
+    if (b?.url && !/google\.com\/maps/i.test(b.url)) {
+      window.open(b.url, "_blank", "noopener");
+      return;
+    }
+    if (b?.qrImage) {
+      openQrViewer(b);
+      return;
+    }
+    openBookingModal(bookingId);
+    showToast("Attach your booking PDF or paste its link here");
+  }
+
   function openQrViewer(booking) {
     document.getElementById("modal-title").textContent = booking.titleEn;
     document.getElementById("modal-body").innerHTML = `
@@ -1046,10 +1176,14 @@
       costLabel: "",
       url: "",
       notes: "",
-      qrImage: ""
+      qrImage: "",
+      pdfData: "",
+      pdfName: ""
     };
 
     state.editingBookingQrData = b.qrImage || "";
+    state.editingBookingPdfData = b.pdfData || "";
+    state.editingBookingPdfName = b.pdfName || "";
 
     const placeOpts = DATA.places
       .map((p) => `<option value="${esc(p.id)}" ${b.placeId === p.id ? "selected" : ""}>${esc(p.nameEn)}</option>`)
@@ -1098,8 +1232,22 @@
           <input name="costLabel" value="${esc(b.costLabel || "")}" placeholder="MOP 300">
         </div>
         <div class="form-group full">
-          <label>Ticket / QR Link (URL)</label>
-          <input name="url" type="url" value="${esc(b.url || "")}" placeholder="https://...">
+          <label>Booking PDF / Ticket Link (URL or path)</label>
+          <input name="url" type="text" value="${esc(b.url || "")}" placeholder="https://... or ./hotel-booking.pdf">
+        </div>
+        <div class="form-group full">
+          <label>Booking PDF (Offline, max 1.5 MB)</label>
+          <input id="bk-pdf-input" type="file" accept=".pdf,application/pdf" style="background:#FFF">
+          <div id="bk-pdf-preview" style="margin-top:6px">
+            ${
+              state.editingBookingPdfData
+                ? `<div class="qr-preview-row">
+                    <div style="flex:1;min-width:0;font-size:11.5px;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ${esc(state.editingBookingPdfName || "booking.pdf")}</div>
+                    <button type="button" class="btn btn-danger-outline btn-sm" id="btn-remove-pdf">Remove</button>
+                  </div>`
+                : ""
+            }
+          </div>
         </div>
         <div class="form-group full">
           <label>QR / Ticket Screenshot (Offline)</label>
@@ -1158,6 +1306,41 @@
       }
     });
 
+    const bindRemovePdf = () => {
+      const rmBtn = document.getElementById("btn-remove-pdf");
+      if (rmBtn) {
+        rmBtn.addEventListener("click", () => {
+          state.editingBookingPdfData = "";
+          state.editingBookingPdfName = "";
+          document.getElementById("bk-pdf-preview").innerHTML = "";
+        });
+      }
+    };
+    bindRemovePdf();
+
+    document.getElementById("bk-pdf-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 1.5 * 1024 * 1024) {
+        e.target.value = "";
+        showToast("PDF too large (max 1.5 MB) — paste a Drive/iCloud link instead");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.editingBookingPdfData = String(reader.result || "");
+        state.editingBookingPdfName = file.name || "booking.pdf";
+        document.getElementById("bk-pdf-preview").innerHTML = `
+          <div class="qr-preview-row">
+            <div style="flex:1;min-width:0;font-size:11.5px;color:var(--emerald-ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ ${esc(state.editingBookingPdfName)}</div>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-remove-pdf">Remove</button>
+          </div>`;
+        bindRemovePdf();
+      };
+      reader.onerror = () => showToast("Could not read PDF file");
+      reader.readAsDataURL(file);
+    });
+
     document.getElementById("booking-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1174,6 +1357,8 @@
         url: fd.get("url").trim(),
         notes: fd.get("notes").trim(),
         qrImage: state.editingBookingQrData || "",
+        pdfData: state.editingBookingPdfData || "",
+        pdfName: state.editingBookingPdfName || "",
         updatedAt: Date.now()
       };
       if (isNew) state.bookings.push(updated);

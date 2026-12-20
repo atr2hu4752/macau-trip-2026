@@ -7,9 +7,10 @@
 
 window.TRIP_DATA = {
   meta: {
-    titleEn: "Macau Family Trip",
+    titleEn: "Macau Trip",
     titleZh: "澳門聖誕親子遊",
     datesEn: "Sat, Dec 26 – Mon, Dec 28, 2026",
+    datesShortEn: "Dec 26–28, 2026",
     datesZh: "2026年12月26日（六）– 28日（一）",
     partyEn: "2 Adults + 2 Kids (Ages 6–9)",
     partyZh: "2位成人 + 2位小朋友（6–9歲）",
@@ -499,13 +500,8 @@ window.TRIP_DATA = {
       alerts: [
         {
           type: "showtime",
-          textEn: "Oriental Coast Shows (Dec 26): 19:30–19:45 K-Pop Show • 20:30–20:45 Light Acrobatics",
+          textEn: "",
           textZh: "東方海岸表演（12/26）：19:30–19:45 炫彩K-POP秀 • 20:30–20:45 幻影炫光雜技秀"
-        },
-        {
-          type: "tip",
-          textEn: "Use the Guia Cable Car (松山纜車) inside Flora Garden to skip the steep uphill walk with kids!",
-          textZh: "建議於二龍喉公園乘松山纜車上山，免卻帶小朋友行斜路。"
         }
       ],
       stops: [
@@ -516,7 +512,7 @@ window.TRIP_DATA = {
           order: "H",
           kind: "hotel",
           timeHint: "Morning / 15:00 check-in",
-          badges: [{ type: "tip", labelEn: "Conf #1800032213", labelZh: "預訂編號 #1800032213" }],
+          badges: [{ type: "tip", labelEn: "Conf #1800032213", labelZh: "預訂編號 #1800032213", bookingId: "bk-hotel" }],
           transportOptions: [
             { mode: "bus", textEn: "Bus 102X / 101X from HZMB Port → Sands Macao", textZh: "港珠澳口岸乘 102X / 101X 至金沙" },
             { mode: "coach", textEn: "Direct cross-border bus → Sands Macao (right opposite)", textZh: "跨境直通巴直達澳門金沙（酒店對面）" },
@@ -616,11 +612,6 @@ window.TRIP_DATA = {
           type: "dress",
           textEn: "Macao Science Center: Planetarium 3D shows (天文館) & 兒童世界 close at 18:00 (socks required for 兒童世界!). Stay for 醺光派對 (18:00–22:00).",
           textZh: "澳門科學館：天文館 3D 節目及「兒童世界」18:00 閉館（兒童世界須穿襪！），之後可接「醺光派對」(18:00–22:00)。"
-        },
-        {
-          type: "showtime",
-          textEn: "Nam Van Lake Singing Shows: 20:00–20:30 & 21:00–21:30 — Bus 32 goes straight back to Artyzen Grand Lapa Hotel!",
-          textZh: "南灣湖歌唱表演：20:00–20:30 及 21:00–21:30 — 乘巴士 32 號可直接返回雅辰酒店！"
         }
       ],
       stops: [
@@ -859,7 +850,9 @@ window.TRIP_DATA = {
         ref: "1800032213",
         datetime: "Sat Dec 26 – Mon Dec 28, 2026",
         costLabel: "HK$2,677.23",
-        url: "https://www.google.com/maps/search/?api=1&query=Artyzen+Grand+Lapa+Macau",
+        url: "",
+        pdfData: "",
+        pdfName: "",
         notes: "Under Lick Him Dennis Chiu • 956-1110 Avenida da Amizade, Macao",
         qrImage: ""
       },

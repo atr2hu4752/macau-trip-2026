@@ -67,7 +67,7 @@ input, select, textarea {
 .app-header {
   background: var(--bg);
   color: var(--ink);
-  padding: 14px 15px 6px;
+  padding: 10px 15px 6px;
 }
 .header-top {
   display: flex;
@@ -77,13 +77,14 @@ input, select, textarea {
 }
 .hdr-title-group { min-width: 0; }
 .hdr-eyebrow {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--muted);
   letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 .app-title {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -92,10 +93,11 @@ input, select, textarea {
 }
 .header-pills {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: 0;
 }
 .sync-pill {
   display: inline-flex;
@@ -103,8 +105,8 @@ input, select, textarea {
   gap: 4px;
   border: none;
   border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 11px;
+  padding: 3.5px 9px;
+  font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -122,9 +124,9 @@ input, select, textarea {
   gap: 4px;
   background: var(--emerald-soft);
   color: #0F7B4C;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 3.5px 9px;
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -133,7 +135,7 @@ input, select, textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 7px;
+  margin-top: 5px;
 }
 .meta-chip {
   font-size: 11px;
@@ -144,6 +146,15 @@ input, select, textarea {
   border-radius: 999px;
   border: 1px solid rgba(0, 0, 0, 0.05);
 }
+.meta-chip-link {
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-color: rgba(0, 122, 255, 0.16);
+  transition: opacity 0.15s ease;
+}
+.meta-chip-link:hover, .meta-chip-link:active { opacity: 0.8; }
 
 /* ---------------- Compact Proximity Bar ---------------- */
 .geo-bar {
@@ -370,7 +381,7 @@ input, select, textarea {
 .day-overview {
   background: var(--surface);
   border-radius: 14px;
-  padding: 11px 13px;
+  padding: 9px 13px;
   margin-bottom: 10px;
   box-shadow: var(--shadow-xs);
 }
@@ -379,7 +390,7 @@ input, select, textarea {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 .do-area { font-size: 13.5px; font-weight: 800; color: var(--ink); }
 .do-count {
@@ -519,6 +530,16 @@ input, select, textarea {
 .badge.cat-site { background: var(--primary-soft); color: var(--primary); }
 .badge.cat-food { background: var(--amber-soft); color: var(--amber); }
 .badge.cat-event { background: #F2EDFF; color: #5B21B6; }
+.badge-link {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: opacity 0.15s ease;
+}
+.badge-link:hover, .badge-link:active { opacity: 0.78; }
 
 .visit-btn {
   width: 26px;
@@ -569,6 +590,29 @@ input, select, textarea {
   white-space: nowrap;
   margin-left: 1px;
 }
+.tr-taxi-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.tr-uber-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--charcoal);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 3.5px 9px;
+  font-size: 10.4px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.tr-uber-btn:hover, .tr-uber-btn:active { opacity: 0.85; }
 
 .stop-details {
   padding: 9px 12px 11px;
