@@ -1,0 +1,1408 @@
+/* ============================================================
+ * MACAU FAMILY TRIP PWA — INTERACTIVE APP LOGIC (v4)
+ * 4 Tabs: Itinerary • Places • Reference Library • Expenses
+ * Includes QR Screenshot Upload (Offline) & Proximity Alerts
+ * ============================================================ */
+
+(function () {
+  const DATA = window.TRIP_DATA;
+  const STORAGE_KEYS = {
+    visited: "macau_visited_v4",
+    bookings: "macau_bookings_v4",
+    expenses: "macau_expenses_v4",
+    geo: "macau_geo_v4"
+  };
+
+  const ICONS = {
+    clock: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    bus: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="14" rx="3"/><line x1="4" y1="11" x2="20" y2="11"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/></svg>',
+    walk: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.8"/><path d="M12 9l-2 5 3 2v5M10 14l-3 7M12 10l4 2"/></svg>',
+    car: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l2-5h10l2 5"/><rect x="3" y="13" width="18" height="6" rx="2"/><circle cx="7.5" cy="16" r="1"/><circle cx="16.5" cy="16" r="1"/></svg>',
+    cable: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="5" x2="21" y2="9"/><line x1="12" y1="7" x2="12" y2="11"/><rect x="6" y="11" width="12" height="9" rx="2"/></svg>',
+    nav: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    star: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>',
+    radar: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>',
+    link: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+  };
+
+  const MODE_ICONS = {
+    walk: ICONS.walk,
+    bus: ICONS.bus,
+    taxi: ICONS.car,
+    cable: ICONS.cable,
+    coach: ICONS.bus
+  };
+
+  const CAT_LABELS = {
+    hotel: { en: "Hotel", zh: "酒店" },
+    site: { en: "Sites", zh: "景點" },
+    food: { en: "Food", zh: "餐飲" },
+    event: { en: "Events", zh: "活動" }
+  };
+
+  /* -------------------- State -------------------- */
+  let state = {
+    activeTab: "itinerary",
+    activeDay: "day1",
+    expandedStopIds: new Set(["d1-hotel", "d1-1", "d1-5"]),
+    expandedPlaceIds: new Set(["macao-science-center"]),
+    placesSearch: "",
+    placesCat: "all",
+    libraryFilter: "all",
+    visited: loadJson(STORAGE_KEYS.visited, {}),
+    bookings: loadJson(STORAGE_KEYS.bookings, null),
+    expenses: loadJson(STORAGE_KEYS.expenses, null),
+    geoPrefs: loadJson(STORAGE_KEYS.geo, {
+      enabled: false,
+      autoOpen: true,
+      simPlaceId: ""
+    }),
+    currentCoords: null, // { lat, lng, isSim, simPlaceId }
+    watchId: null,
+    notifiedPlaceIds: new Set(),
+    dismissedNearbyId: null,
+    highlightedPlaceId: null,
+    editingBookingQrData: null
+  };
+
+  if (!Array.isArray(state.bookings) || state.bookings.length === 0) {
+    state.bookings = structuredClone(DATA.library.bookings);
+    saveJson(STORAGE_KEYS.bookings, state.bookings);
+  }
+  if (!Array.isArray(state.expenses) || state.expenses.length === 0) {
+    state.expenses = structuredClone(DATA.expenses);
+    saveJson(STORAGE_KEYS.expenses, state.expenses);
+  }
+
+  const placeMap = new Map(DATA.places.map((p) => [p.id, p]));
+
+  /* -------------------- Helpers -------------------- */
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+      return true;
+    } catch {
+      showToast("Storage full — try a smaller QR image");
+      return false;
+    }
+  }
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+  function copyText(text, label) {
+    if (!text) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast(`Copied ${label || text}`),
+        () => fallbackCopy(text, label)
+      );
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
+  function fallbackCopy(text, label) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast(`Copied ${label || text}`);
+  }
+  function alertIcon(type) {
+    if (type === "showtime") return ICONS.star;
+    if (type === "dress" || type === "full" || type === "warning") return ICONS.alert;
+    if (type === "hours") return ICONS.clock;
+    return ICONS.info;
+  }
+  function formatMoney(num) {
+    return Number(num || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+  function haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function wgs84ToGcj02(lat, lng) {
+    const a = 6378245.0;
+    const ee = 0.00669342162296594323;
+    const PI = Math.PI;
+    if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) {
+      return { lat, lng };
+    }
+    function transformLat(x, y) {
+      let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+      ret += ((20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0) / 3.0;
+      ret += ((20.0 * Math.sin(y * PI) + 40.0 * Math.sin((y / 3.0) * PI)) * 2.0) / 3.0;
+      ret += ((160.0 * Math.sin((y / 12.0) * PI) + 320.0 * Math.sin((y * PI) / 30.0)) * 2.0) / 3.0;
+      return ret;
+    }
+    function transformLng(x, y) {
+      let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+      ret += ((20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0) / 3.0;
+      ret += ((20.0 * Math.sin(x * PI) + 40.0 * Math.sin((x / 3.0) * PI)) * 2.0) / 3.0;
+      ret += ((150.0 * Math.sin((x / 12.0) * PI) + 300.0 * Math.sin((x / 30.0) * PI)) * 2.0) / 3.0;
+      return ret;
+    }
+    let dLat = transformLat(lng - 105.0, lat - 35.0);
+    let dLng = transformLng(lng - 105.0, lat - 35.0);
+    const radLat = (lat / 180.0) * PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - ee * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / (((a * (1 - ee)) / (magic * sqrtMagic)) * PI);
+    dLng = (dLng * 180.0) / ((a / sqrtMagic) * Math.cos(radLat) * PI);
+    return { lat: +(lat + dLat).toFixed(6), lng: +(lng + dLng).toFixed(6) };
+  }
+  function buildAmapRouteUrl(fromPoint, toPoint, mode) {
+    if (!toPoint) return "#";
+    const toGcj = wgs84ToGcj02(toPoint.lat, toPoint.lng);
+    const toLabel = toPoint.nameZh || toPoint.nameEn;
+    if (!fromPoint) {
+      return `https://uri.amap.com/marker?position=${toGcj.lng},${toGcj.lat}&name=${encodeURIComponent(toLabel)}&src=macau-trip&callnative=1`;
+    }
+    const fromGcj = wgs84ToGcj02(fromPoint.lat, fromPoint.lng);
+    const fromLabel = fromPoint.nameZh || fromPoint.nameEn;
+    let amapMode = "car";
+    if (mode === "walk" || mode === "cable") amapMode = "walk";
+    else if (mode === "bus" || mode === "coach") amapMode = "bus";
+    return `https://uri.amap.com/navigation?from=${fromGcj.lng},${fromGcj.lat},${encodeURIComponent(fromLabel)}&to=${toGcj.lng},${toGcj.lat},${encodeURIComponent(toLabel)}&mode=${amapMode}&policy=0&src=macau-trip&callnative=1`;
+  }
+  function getDistanceToPlace(place) {
+    if (!state.currentCoords || !place) return null;
+    if (state.currentCoords.isSim && state.currentCoords.simPlaceId === place.id) {
+      return 35;
+    }
+    return Math.round(
+      haversineMeters(state.currentCoords.lat, state.currentCoords.lng, place.lat, place.lng)
+    );
+  }
+  function formatDistance(meters) {
+    if (meters == null) return "";
+    if (meters < 1000) return `${meters}m`;
+    return `${(meters / 1000).toFixed(1)} km`;
+  }
+  function findNearestWithinRadius() {
+    if (!state.currentCoords) return null;
+    let best = null;
+    for (const p of DATA.places) {
+      const dist = getDistanceToPlace(p);
+      const radius = p.radiusM || DATA.meta.defaultRadiusM || 300;
+      if (dist != null && dist <= radius) {
+        if (!best || dist < best.dist) {
+          best = { place: p, dist };
+        }
+      }
+    }
+    return best;
+  }
+
+  /* -------------------- Route / Hash Parsing -------------------- */
+  function parseInitialRoute() {
+    const params = new URLSearchParams(window.location.search);
+    const rawHash = (window.location.hash || "").replace(/^#/, "");
+    let hashTab = "";
+    let hashSim = "";
+
+    if (rawHash) {
+      const parts = rawHash.split("&");
+      hashTab = parts[0];
+      for (const part of parts.slice(1)) {
+        const [k, v] = part.split("=");
+        if (k === "sim" && v) hashSim = decodeURIComponent(v);
+      }
+    }
+
+    const simFromUrl = params.get("sim") || hashSim;
+    const validTabs = new Set(["itinerary", "places", "library", "expenses"]);
+    if (validTabs.has(hashTab)) {
+      state.activeTab = hashTab;
+    }
+
+    if (simFromUrl && placeMap.has(simFromUrl)) {
+      state.geoPrefs.simPlaceId = simFromUrl;
+      state.geoPrefs.autoOpen = true;
+      const p = placeMap.get(simFromUrl);
+      state.currentCoords = { lat: p.lat, lng: p.lng, isSim: true, simPlaceId: p.id };
+      saveJson(STORAGE_KEYS.geo, state.geoPrefs);
+    } else if (state.geoPrefs.simPlaceId && placeMap.has(state.geoPrefs.simPlaceId)) {
+      const p = placeMap.get(state.geoPrefs.simPlaceId);
+      state.currentCoords = { lat: p.lat, lng: p.lng, isSim: true, simPlaceId: p.id };
+    }
+  }
+
+  /* -------------------- Header -------------------- */
+  function renderHeader() {
+    document.getElementById("hdr-title").textContent = DATA.meta.titleEn;
+    document.getElementById("hdr-sub").textContent = `${DATA.meta.datesEn} · ${DATA.meta.titleZh}`;
+    document.getElementById("hdr-meta").innerHTML = `
+      <span class="meta-chip">${esc(DATA.meta.hotel.nameEn)}</span>
+      <span class="meta-chip">#${esc(DATA.meta.hotel.confirmation)}</span>
+      <span class="meta-chip">${esc(DATA.meta.partyEn)}</span>
+    `;
+  }
+
+  /* -------------------- Proximity Bar & Simulation -------------------- */
+  function populatePlaceSelects() {
+    const groups = { hotel: [], site: [], food: [], event: [] };
+    DATA.places.forEach((p) => {
+      if (groups[p.category]) groups[p.category].push(p);
+    });
+
+    const buildOptGroups = () =>
+      Object.entries(groups)
+        .map(([cat, list]) => {
+          if (!list.length) return "";
+          const label = `${CAT_LABELS[cat].en} · ${CAT_LABELS[cat].zh}`;
+          const opts = list
+            .map((p) => `<option value="${esc(p.id)}">${esc(p.nameEn)} (${esc(p.nameZh)})</option>`)
+            .join("");
+          return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+        })
+        .join("");
+
+    // Simulation dropdown
+    const simSel = document.getElementById("sim-place-select");
+    simSel.innerHTML = `<option value="">— Pick a place to simulate —</option>${buildOptGroups()}`;
+    simSel.value = state.geoPrefs.simPlaceId || "";
+
+    // Expense related place dropdown
+    const expSel = document.getElementById("exp-place");
+    expSel.innerHTML = `<option value="">General / Transport · 一般／交通</option>${buildOptGroups()}`;
+  }
+
+  function updateNotifStateLabel() {
+    const el = document.getElementById("geo-notif-state");
+    if (!("Notification" in window)) {
+      el.textContent = "Notifications unavailable in this browser";
+      return;
+    }
+    const perm = Notification.permission;
+    if (perm === "granted") el.textContent = "✓ Browser alerts allowed";
+    else if (perm === "denied") el.textContent = "✗ Blocked in browser settings";
+    else el.textContent = "Not enabled yet";
+  }
+
+  function renderGeoUI(autoFocus = false) {
+    const toggle = document.getElementById("btn-geo-toggle");
+    const statusText = document.getElementById("geo-status-text");
+    const chkAuto = document.getElementById("chk-auto-open");
+    chkAuto.checked = state.geoPrefs.autoOpen !== false;
+
+    toggle.classList.remove("on", "sim");
+    if (state.geoPrefs.simPlaceId) {
+      const p = placeMap.get(state.geoPrefs.simPlaceId);
+      toggle.classList.add("sim");
+      statusText.textContent = `Simulated: ${p ? p.nameEn.split("(")[0].trim() : "Active"}`;
+    } else if (state.geoPrefs.enabled) {
+      toggle.classList.add("on");
+      statusText.textContent = "Nearby Alerts: ON";
+    } else {
+      statusText.textContent = "Nearby Alerts: OFF";
+    }
+
+    updateNotifStateLabel();
+    evaluateProximity(autoFocus);
+  }
+
+  function startGeoWatch() {
+    if (!("geolocation" in navigator)) {
+      showToast("Geolocation not supported on this device");
+      return;
+    }
+    if (state.watchId != null) return;
+    state.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!state.geoPrefs.simPlaceId) {
+          state.currentCoords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            isSim: false
+          };
+          evaluateProximity(state.geoPrefs.autoOpen && document.visibilityState === "visible");
+          if (state.activeTab === "places") renderPlaces();
+        }
+      },
+      (err) => {
+        showToast(`GPS unavailable (${err.message})`);
+      },
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 }
+    );
+  }
+
+  function stopGeoWatch() {
+    if (state.watchId != null && "geolocation" in navigator) {
+      navigator.geolocation.clearWatch(state.watchId);
+      state.watchId = null;
+    }
+    if (!state.geoPrefs.simPlaceId) {
+      state.currentCoords = null;
+    }
+  }
+
+  function evaluateProximity(autoFocus = false) {
+    const banner = document.getElementById("nearby-banner");
+    const hit = findNearestWithinRadius();
+
+    if (!hit) {
+      banner.classList.remove("show");
+      banner.innerHTML = "";
+      state.highlightedPlaceId = null;
+      return;
+    }
+
+    const { place, dist } = hit;
+    const isSim = Boolean(state.currentCoords?.isSim);
+    const shortName = place.nameEn.split(" (")[0];
+
+    if (state.dismissedNearbyId !== place.id) {
+      banner.innerHTML = `
+        <div class="nb-top">
+          <div>
+            <div class="nb-kicker">${ICONS.radar} ${isSim ? "Near You · 模擬定位" : "Near You · 已到達附近"}</div>
+            <div class="nb-title">${esc(shortName)} (~${esc(formatDistance(dist))})</div>
+            <div class="nb-sub">${esc(place.nameZh)} · ${esc(place.hours)}</div>
+          </div>
+          <button class="nb-dismiss" id="nb-dismiss-btn" type="button" aria-label="Dismiss">×</button>
+        </div>
+        <div class="nb-actions">
+          <button class="nb-btn nb-btn-light" id="nb-open-place" type="button">Open Details</button>
+          <button class="nb-btn nb-btn-ghost" id="nb-log-exp" type="button">Log Expense</button>
+        </div>
+      `;
+      banner.classList.add("show");
+
+      document.getElementById("nb-dismiss-btn").addEventListener("click", () => {
+        state.dismissedNearbyId = place.id;
+        banner.classList.remove("show");
+      });
+      document.getElementById("nb-open-place").addEventListener("click", () => {
+        jumpToPlace(place.id, true);
+      });
+      document.getElementById("nb-log-exp").addEventListener("click", () => {
+        openExpenseForPlace(place.id);
+      });
+    }
+
+    // Trigger notification & vibration once per place per session
+    if (!state.notifiedPlaceIds.has(place.id) && !isSim) {
+      state.notifiedPlaceIds.add(place.id);
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(`Near ${shortName} (~${formatDistance(dist)})`, {
+            body: `${place.nameZh} — ${place.hours}`,
+            icon: "./icon.svg"
+          });
+        } catch {
+          // Silently ignore if restricted in standalone mode
+        }
+      }
+    }
+
+    if (autoFocus && state.geoPrefs.autoOpen) {
+      state.highlightedPlaceId = place.id;
+      jumpToPlace(place.id, true, false);
+    }
+  }
+
+  /* -------------------- Navigation Helpers -------------------- */
+  function switchTab(tab, updateHash = true) {
+    state.activeTab = tab;
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+    if (updateHash) {
+      const simPart = state.geoPrefs.simPlaceId ? `&sim=${encodeURIComponent(state.geoPrefs.simPlaceId)}` : "";
+      history.replaceState(null, "", `#${tab}${simPart}`);
+    }
+    if (tab === "itinerary") renderItinerary();
+    if (tab === "places") renderPlaces();
+    if (tab === "library") renderLibrary();
+    if (tab === "expenses") renderExpenses();
+  }
+
+  function jumpToPlace(placeId, highlight = false, scroll = true) {
+    if (!placeMap.has(placeId)) return;
+    state.placesCat = "all";
+    state.placesSearch = "";
+    const searchEl = document.getElementById("places-search");
+    if (searchEl) searchEl.value = "";
+    document.querySelectorAll("#places-filters .filter-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.cat === "all");
+    });
+    state.expandedPlaceIds.add(placeId);
+    if (highlight) state.highlightedPlaceId = placeId;
+    switchTab("places", true);
+
+    setTimeout(() => {
+      const card = document.querySelector(`.place-card[data-place-id="${CSS.escape(placeId)}"]`);
+      if (card && scroll) {
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 60);
+  }
+
+  function openExpenseForPlace(placeId) {
+    const place = placeMap.get(placeId);
+    switchTab("expenses", true);
+    const sel = document.getElementById("exp-place");
+    const daySel = document.getElementById("exp-day");
+    const catSel = document.getElementById("exp-category");
+    const amtEl = document.getElementById("exp-amount");
+    const descEl = document.getElementById("exp-desc");
+
+    if (sel) sel.value = placeId;
+    if (place) {
+      if (place.defaultDay) daySel.value = place.defaultDay;
+      if (place.category === "food") catSel.value = "Dining";
+      else if (place.category === "hotel") catSel.value = "Lodging";
+      else if (place.category === "site") catSel.value = "Tickets";
+      else catSel.value = "Other";
+      if (!descEl.value) descEl.placeholder = `e.g. ${place.nameEn.split(" (")[0]}`;
+    }
+    setTimeout(() => {
+      document.getElementById("expense-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+      amtEl.focus();
+    }, 60);
+  }
+
+  /* -------------------- TAB 1: ITINERARY -------------------- */
+  function renderItinerary() {
+    const pillsEl = document.getElementById("day-pills");
+    pillsEl.innerHTML = DATA.days
+      .map(
+        (d) => `
+      <button class="day-pill ${d.id === state.activeDay ? "active" : ""}" data-day="${d.id}" type="button">
+        <span class="dp-top">${esc(d.labelEn)} • ${esc(d.dateShort)}</span>
+        <span class="dp-sub">${esc(d.weekdayEn)} / ${esc(d.weekdayZh)}</span>
+      </button>`
+      )
+      .join("");
+
+    pillsEl.querySelectorAll(".day-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeDay = btn.dataset.day;
+        renderItinerary();
+      });
+    });
+
+    const day = DATA.days.find((d) => d.id === state.activeDay) || DATA.days[0];
+    const total = day.stops.length;
+    const done = day.stops.filter((s) => state.visited[s.id]).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+
+    document.getElementById("day-overview").innerHTML = `
+      <div class="do-head">
+        <div class="do-area">${esc(day.areaEn)} · ${esc(day.areaZh)}</div>
+        <div class="do-count">✓ ${done} / ${total}</div>
+      </div>
+      <div class="do-desc">${esc(day.summaryEn)}<br><span style="opacity:.86">${esc(day.summaryZh)}</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    `;
+
+    document.getElementById("alerts-box").innerHTML = (day.alerts || [])
+      .map(
+        (a) => `
+      <div class="alert-item ${esc(a.type)}">
+        <span class="alert-icon">${alertIcon(a.type)}</span>
+        <div>
+          <div>${esc(a.textEn)}</div>
+          <span class="alert-zh">${esc(a.textZh)}</span>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    const listEl = document.getElementById("stops-list");
+    listEl.innerHTML = day.stops
+      .map((s, idx) => {
+        const place = placeMap.get(s.placeId);
+        const isVisited = Boolean(state.visited[s.id]);
+        const isExpanded = state.expandedStopIds.has(s.id);
+        const dist = getDistanceToPlace(place);
+
+        let fromPoint = null;
+        if (!s.noRoute) {
+          if (s.fromOrigin && DATA.meta[s.fromOrigin]) {
+            fromPoint = DATA.meta[s.fromOrigin];
+          } else if (s.fromPlaceId) {
+            fromPoint = placeMap.get(s.fromPlaceId) || null;
+          } else if (idx > 0) {
+            fromPoint = placeMap.get(day.stops[idx - 1].placeId) || null;
+          }
+        }
+
+        const transportHtml = (s.transportOptions || []).length
+          ? `<div class="transport-strip">
+              ${s.transportOptions
+                .map((t) => {
+                  const amapUrl = buildAmapRouteUrl(fromPoint, place, t.mode);
+                  return `<a class="tr-chip" href="${esc(amapUrl)}" target="_blank" rel="noopener" title="Open route in Amap (高德地圖)">${MODE_ICONS[t.mode] || ICONS.nav}<span>${esc(t.textEn)}</span><span class="tr-amap">高德 ↗</span></a>`;
+                })
+                .join("")}
+            </div>`
+          : "";
+
+        const badgesHtml = (s.badges || [])
+          .map((b) => `<span class="badge ${esc(b.type)}">${esc(b.labelEn)}</span>`)
+          .join("");
+
+        const isLast = idx === day.stops.length - 1;
+        const dotCls = isVisited ? "done" : s.kind === "hotel" ? "hotel" : "";
+
+        return `
+      <div class="tl-item ${isVisited ? "done" : ""}">
+        <div class="tl-rail">
+          <span class="tl-dot ${dotCls}">${isVisited ? ICONS.check : esc(s.order)}</span>
+          ${isLast ? "" : '<span class="tl-line"></span>'}
+        </div>
+        <article class="stop-card ${isVisited ? "visited" : ""} ${s.kind === "hotel" ? "hotel-card" : ""} ${isExpanded ? "expanded" : ""}" data-id="${esc(s.id)}">
+          <div class="stop-head" data-action="toggle">
+            <div class="stop-main">
+              <div class="stop-title-en">${esc(place ? place.nameEn : s.placeId)}</div>
+              <div class="stop-title-zh">${esc(place ? place.nameZh : "")}</div>
+              <div class="stop-meta-row">
+                ${s.timeHint ? `<span class="time-chip">${ICONS.clock} ${esc(s.timeHint)}</span>` : ""}
+                ${dist != null ? `<span class="badge dist">${esc(formatDistance(dist))}</span>` : ""}
+                ${badgesHtml}
+              </div>
+            </div>
+            <button class="visit-btn ${isVisited ? "checked" : ""}" data-action="visit" type="button" aria-label="Mark visited">${isVisited ? ICONS.check : ""}</button>
+          </div>
+          ${transportHtml}
+          <div class="stop-details">
+            ${s.notesEn ? `<div class="stop-notes">${esc(s.notesEn)}${s.notesZh ? `<span class="zh">${esc(s.notesZh)}</span>` : ""}</div>` : ""}
+            <div class="stop-actions">
+              ${place ? `<button class="btn btn-primary btn-sm" data-action="place" data-place-id="${esc(place.id)}" type="button">Details</button>` : ""}
+              ${place ? `<a class="btn btn-outline btn-sm" href="${esc(place.mapsUrl)}" target="_blank" rel="noopener">${ICONS.nav} Maps</a>` : ""}
+              ${place ? `<button class="btn btn-pine btn-sm" data-action="expense" data-place-id="${esc(place.id)}" type="button">Log Expense</button>` : ""}
+            </div>
+          </div>
+        </article>
+      </div>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".stop-card").forEach((card) => {
+      const id = card.dataset.id;
+      card.querySelector('[data-action="toggle"]').addEventListener("click", (e) => {
+        if (e.target.closest('[data-action="visit"]')) return;
+        if (state.expandedStopIds.has(id)) state.expandedStopIds.delete(id);
+        else state.expandedStopIds.add(id);
+        card.classList.toggle("expanded");
+      });
+      card.querySelector('[data-action="visit"]').addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.visited[id] = !state.visited[id];
+        saveJson(STORAGE_KEYS.visited, state.visited);
+        renderItinerary();
+        showToast(state.visited[id] ? "Marked visited! ✓" : "Unmarked");
+      });
+      const placeBtn = card.querySelector('[data-action="place"]');
+      if (placeBtn) {
+        placeBtn.addEventListener("click", () => jumpToPlace(placeBtn.dataset.placeId, false));
+      }
+      const expBtn = card.querySelector('[data-action="expense"]');
+      if (expBtn) {
+        expBtn.addEventListener("click", () => openExpenseForPlace(expBtn.dataset.placeId));
+      }
+    });
+  }
+
+  /* -------------------- TAB 2: PLACES -------------------- */
+  function renderPlaces() {
+    const q = state.placesSearch.trim().toLowerCase();
+    const filtered = DATA.places.filter((p) => {
+      if (state.placesCat !== "all" && p.category !== state.placesCat) return false;
+      if (!q) return true;
+      const hay = [
+        p.nameEn,
+        p.nameZh,
+        p.district,
+        p.hours,
+        p.introEn,
+        p.introZh,
+        p.usefulInfoEn,
+        p.usefulInfoZh,
+        ...(p.showtimes || []).map((s) => `${s.date} ${s.time} ${s.titleEn} ${s.titleZh}`),
+        ...(p.zones || []).map((z) => `${z.floor} ${z.nameEn} ${z.nameZh}`),
+        ...(p.gotchas || []).map((g) => `${g.en} ${g.zh}`)
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    // If GPS/sim active, sort nearest first within the filtered list
+    if (state.currentCoords) {
+      filtered.sort((a, b) => (getDistanceToPlace(a) ?? 999999) - (getDistanceToPlace(b) ?? 999999));
+    }
+
+    document.getElementById("places-count").textContent =
+      `Showing ${filtered.length} of ${DATA.places.length} places${state.currentCoords ? " • Sorted by distance" : ""}`;
+
+    const listEl = document.getElementById("places-list");
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="qr-empty">No matching places found. Try clearing the search or filter.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((p) => {
+        const isExpanded = state.expandedPlaceIds.has(p.id);
+        const isHighlighted = state.highlightedPlaceId === p.id;
+        const dist = getDistanceToPlace(p);
+        const catInfo = CAT_LABELS[p.category] || { en: p.category, zh: "" };
+
+        const showtimesHtml = (p.showtimes || []).length
+          ? `<div class="sub-block-title">Showtimes &amp; Schedule · 場次時間表</div>
+             <table class="showtime-tbl">
+               <tbody>
+                 ${p.showtimes
+                   .map(
+                     (st) => `
+                   <tr class="${st.status === "full" ? "full-row" : ""}">
+                     <td class="st-time">${esc(st.time)}<span class="st-date">${esc(st.date)}</span></td>
+                     <td><strong>${esc(st.titleEn)}</strong><span class="st-zh">${esc(st.titleZh)}</span></td>
+                   </tr>`
+                   )
+                   .join("")}
+               </tbody>
+             </table>`
+          : "";
+
+        const zonesHtml = (p.zones || []).length
+          ? `<div class="sub-block-title">Key Zones &amp; Floor Guide · 展廳樓層指南</div>
+             <div class="zone-list">
+               ${p.zones
+                 .map(
+                   (z) => `
+                 <div class="zone-row">
+                   <div class="zone-floor">${esc(z.floor)}</div>
+                   <div><strong>${esc(z.nameEn)}</strong><span class="zone-zh">${esc(z.nameZh)}</span></div>
+                 </div>`
+                 )
+                 .join("")}
+             </div>`
+          : "";
+
+        const gotchasHtml = (p.gotchas || []).length
+          ? `<div class="sub-block-title">Good to Know · 注意事項</div>
+             <div class="gotcha-list">
+               ${p.gotchas
+                 .map(
+                   (g) => `<div class="gotcha-item">${esc(g.en)}<span class="zh">${esc(g.zh)}</span></div>`
+                 )
+                 .join("")}
+             </div>`
+          : "";
+
+        return `
+      <article class="place-card ${isExpanded ? "expanded" : ""} ${isHighlighted ? "nearby-highlight" : ""}" data-place-id="${esc(p.id)}">
+        <div class="place-head" data-action="toggle">
+          <div class="place-head-left">
+            <div class="badge-row" style="margin-top:0;margin-bottom:5px">
+              <span class="badge cat-${esc(p.category)}">${esc(catInfo.en)} · ${esc(catInfo.zh)}</span>
+              ${dist != null ? `<span class="badge dist">${esc(formatDistance(dist))} away</span>` : ""}
+              ${p.defaultDay ? `<span class="badge" style="background:var(--bg);color:var(--ink-2)">${esc(p.defaultDay)}</span>` : ""}
+              ${(p.showtimes || []).length ? `<span class="badge showtime">${p.showtimes.length} Shows</span>` : ""}
+            </div>
+            <div class="place-title-en">${esc(p.nameEn)}</div>
+            <div class="place-title-zh">${esc(p.nameZh)}</div>
+            <div class="place-hours">${ICONS.clock} ${esc(p.hours)}</div>
+          </div>
+          <span class="place-chevron">${ICONS.chev}</span>
+        </div>
+        <div class="place-details">
+          <p class="intro-en">${esc(p.introEn)}</p>
+          <p class="intro-zh">${esc(p.introZh)}</p>
+          <div class="info-block">
+            <strong>Useful Info · 實用資訊</strong><br>
+            ${esc(p.usefulInfoEn)}
+            <span class="zh">${esc(p.usefulInfoZh)}</span>
+          </div>
+          ${showtimesHtml}
+          ${zonesHtml}
+          ${gotchasHtml}
+          <div class="stop-actions">
+            <a class="btn btn-primary btn-sm" href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">${ICONS.nav} Maps</a>
+            <button class="btn btn-pine btn-sm" data-action="expense" type="button">Log Expense</button>
+            <button class="btn btn-outline btn-sm" data-action="copy-zh" type="button">${ICONS.copy} 中文名</button>
+            ${p.extUrl ? `<a class="btn btn-outline btn-sm" href="${esc(p.extUrl)}" target="_blank" rel="noopener">Official ↗</a>` : ""}
+          </div>
+        </div>
+      </article>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".place-card").forEach((card) => {
+      const id = card.dataset.placeId;
+      const p = placeMap.get(id);
+      card.querySelector('[data-action="toggle"]').addEventListener("click", () => {
+        if (state.expandedPlaceIds.has(id)) state.expandedPlaceIds.delete(id);
+        else state.expandedPlaceIds.add(id);
+        card.classList.toggle("expanded");
+      });
+      card.querySelector('[data-action="expense"]').addEventListener("click", () => openExpenseForPlace(id));
+      card.querySelector('[data-action="copy-zh"]').addEventListener("click", () => copyText(p.nameZh, p.nameZh));
+    });
+  }
+
+  /* -------------------- TAB 3: REFERENCE LIBRARY -------------------- */
+  function renderLibrary() {
+    const filter = state.libraryFilter;
+    const container = document.getElementById("library-content");
+    const confirmedCount = state.bookings.filter((b) => b.status === "confirmed").length;
+    const qrItems = state.bookings.filter((b) => Boolean(b.qrImage));
+
+    let html = "";
+
+    if (filter === "all" || filter === "bookings") {
+      html += `
+        <div class="booking-stats">
+          <div class="stat-card"><div class="label">Total</div><div class="value">${state.bookings.length}</div></div>
+          <div class="stat-card confirmed"><div class="label">Confirmed</div><div class="value">${confirmedCount}</div></div>
+          <div class="stat-card tobook"><div class="label">QR Saved</div><div class="value">${qrItems.length}</div></div>
+        </div>
+        <div class="lib-section-label"><span>Bookings &amp; Confirmations · 預訂資料</span></div>
+      `;
+
+      html += state.bookings
+        .map(
+          (b) => `
+        <article class="booking-card ${esc(b.status)}" data-id="${esc(b.id)}">
+          <div class="bk-top">
+            <div>
+              <div class="bk-title">${esc(b.titleEn)}</div>
+              ${b.titleZh ? `<div class="bk-zh">${esc(b.titleZh)}</div>` : ""}
+            </div>
+            <span class="status-pill ${esc(b.status)}">${b.status === "confirmed" ? "✓ Confirmed" : "To Book"}</span>
+          </div>
+          <div class="bk-meta">${esc(b.category)} • ${esc(b.datetime || "Time TBD")} • <strong>${esc(b.costLabel || "")}</strong></div>
+          ${
+            b.ref
+              ? `<div class="ref-box">
+                  <div>
+                    <div class="ref-label">Confirmation # 確認編號</div>
+                    <div class="ref-value">${esc(b.ref)}</div>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-action="copy" data-ref="${esc(b.ref)}" type="button">Copy</button>
+                </div>`
+              : ""
+          }
+          ${
+            b.qrImage
+              ? `<div class="qr-preview-row">
+                  <img src="${b.qrImage}" alt="QR Code" class="qr-thumb" data-action="view-qr">
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12px;font-weight:700;color:var(--ink)">QR / Ticket Saved Offline</div>
+                    <div style="font-size:11px;color:var(--muted)">Tap image to show fullscreen at gate</div>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-action="view-qr" type="button">View</button>
+                </div>`
+              : ""
+          }
+          ${b.notes ? `<div class="bk-notes">${esc(b.notes)}</div>` : ""}
+          <div class="bk-actions">
+            <button class="btn btn-outline btn-sm" data-action="edit" type="button">Edit / QR</button>
+            ${b.placeId ? `<button class="btn btn-outline btn-sm" data-action="place" data-place-id="${esc(b.placeId)}" type="button">${ICONS.pin} Place</button>` : ""}
+            ${b.url ? `<a class="btn btn-primary btn-sm" href="${esc(b.url)}" target="_blank" rel="noopener">Open Link ↗</a>` : ""}
+          </div>
+        </article>`
+        )
+        .join("");
+    }
+
+    if (filter === "qr") {
+      html += `<div class="lib-section-label"><span>Offline QR Code Wallet · 離線二維碼</span></div>`;
+      if (qrItems.length) {
+        html += `<div class="qr-grid">
+          ${qrItems
+            .map(
+              (b) => `
+            <div class="qr-tile" data-id="${esc(b.id)}" data-action="view-qr">
+              <img src="${b.qrImage}" alt="${esc(b.titleEn)} QR">
+              <div class="qr-tile-name">${esc(b.titleEn)}</div>
+            </div>`
+            )
+            .join("")}
+        </div>`;
+      } else {
+        html += `<div class="qr-empty">
+          <strong>No QR codes saved yet.</strong><br>
+          Tap <strong>Edit / QR</strong> on any booking (or <strong>+ Add</strong>) to upload ticket screenshots for offline gate scanning!
+        </div>`;
+      }
+    }
+
+    if (filter === "all" || filter === "links") {
+      html += `<div class="lib-section-label"><span>Useful Official Links · 實用連結</span></div>`;
+      html += DATA.library.links
+        .map(
+          (l) => `
+        <a class="link-card" href="${esc(l.url)}" target="_blank" rel="noopener">
+          <div class="link-ico">${ICONS.link}</div>
+          <div class="link-main">
+            <div class="link-title">${esc(l.titleEn)}</div>
+            <div class="link-zh">${esc(l.titleZh)}</div>
+            <div class="link-desc">${esc(l.descEn)}</div>
+          </div>
+          <span class="link-arr">↗</span>
+        </a>`
+        )
+        .join("");
+
+      html += `<div class="lib-section-label"><span>Quick Survival Reference · 旅途速查卡</span></div>`;
+      html += DATA.library.survivalCards
+        .map(
+          (c) => `
+        <div class="survival-card">
+          <div class="sv-title">${esc(c.titleEn)}</div>
+          <div class="sv-zh">${esc(c.titleZh)}</div>
+          <ul>${c.lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
+        </div>`
+        )
+        .join("");
+    }
+
+    container.innerHTML = html;
+
+    container.querySelectorAll('[data-action="copy"]').forEach((btn) => {
+      btn.addEventListener("click", () => copyText(btn.dataset.ref, `#${btn.dataset.ref}`));
+    });
+    container.querySelectorAll('[data-action="edit"]').forEach((btn) => {
+      const id = btn.closest(".booking-card").dataset.id;
+      btn.addEventListener("click", () => openBookingModal(id));
+    });
+    container.querySelectorAll('[data-action="view-qr"]').forEach((el) => {
+      const card = el.closest("[data-id]");
+      el.addEventListener("click", () => {
+        const b = state.bookings.find((x) => x.id === card.dataset.id);
+        if (b?.qrImage) openQrViewer(b);
+      });
+    });
+    container.querySelectorAll('[data-action="place"]').forEach((btn) => {
+      btn.addEventListener("click", () => jumpToPlace(btn.dataset.placeId, false));
+    });
+  }
+
+  function resizeImageToDataUrl(file, maxDim = 720, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function openQrViewer(booking) {
+    document.getElementById("modal-title").textContent = booking.titleEn;
+    document.getElementById("modal-body").innerHTML = `
+      <div style="text-align:center">
+        <img src="${booking.qrImage}" alt="Ticket QR Code" class="qr-full-img">
+        ${booking.ref ? `<div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">Ref: ${esc(booking.ref)}</div>` : ""}
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(booking.datetime || "")}</div>
+        <button class="btn btn-primary" style="width:100%" id="btn-close-qr" type="button">Done</button>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.add("open");
+    document.getElementById("btn-close-qr").addEventListener("click", closeModal);
+  }
+
+  function openBookingModal(bookingId) {
+    const existing = bookingId ? state.bookings.find((b) => b.id === bookingId) : null;
+    const isNew = !existing;
+    const b = existing || {
+      id: "bk-" + Date.now(),
+      placeId: "",
+      titleEn: "",
+      titleZh: "",
+      category: "Attraction",
+      status: "to_book",
+      ref: "",
+      datetime: "",
+      costLabel: "",
+      url: "",
+      notes: "",
+      qrImage: ""
+    };
+
+    state.editingBookingQrData = b.qrImage || "";
+
+    const placeOpts = DATA.places
+      .map((p) => `<option value="${esc(p.id)}" ${b.placeId === p.id ? "selected" : ""}>${esc(p.nameEn)}</option>`)
+      .join("");
+
+    document.getElementById("modal-title").textContent = isNew ? "Add Booking / QR" : "Edit Booking & QR";
+    document.getElementById("modal-body").innerHTML = `
+      <form id="booking-form" class="form-grid">
+        <div class="form-group full">
+          <label>Title (EN)</label>
+          <input name="titleEn" required value="${esc(b.titleEn)}" placeholder="e.g. Macao Science Center Tickets">
+        </div>
+        <div class="form-group full">
+          <label>Title (中文 optional)</label>
+          <input name="titleZh" value="${esc(b.titleZh || "")}" placeholder="e.g. 澳門科學館門票">
+        </div>
+        <div class="form-group full">
+          <label>Related Place (optional)</label>
+          <select name="placeId"><option value="">None / General</option>${placeOpts}</select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select name="status">
+            <option value="confirmed" ${b.status === "confirmed" ? "selected" : ""}>✓ Confirmed</option>
+            <option value="to_book" ${b.status === "to_book" ? "selected" : ""}>To Book</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category">
+            ${["Hotel", "Transport", "Attraction", "Show", "Dining", "Other"]
+              .map((c) => `<option ${b.category === c ? "selected" : ""}>${c}</option>`)
+              .join("")}
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Confirmation / Ref #</label>
+          <input name="ref" value="${esc(b.ref || "")}" placeholder="e.g. 1800032213">
+        </div>
+        <div class="form-group">
+          <label>Date / Time Slot</label>
+          <input name="datetime" value="${esc(b.datetime || "")}" placeholder="Dec 27, 14:00">
+        </div>
+        <div class="form-group">
+          <label>Cost Label</label>
+          <input name="costLabel" value="${esc(b.costLabel || "")}" placeholder="MOP 300">
+        </div>
+        <div class="form-group full">
+          <label>Ticket / QR Link (URL)</label>
+          <input name="url" type="url" value="${esc(b.url || "")}" placeholder="https://...">
+        </div>
+        <div class="form-group full">
+          <label>QR / Ticket Screenshot (Offline)</label>
+          <input id="bk-qr-input" type="file" accept="image/*" style="background:#FFF">
+          <div id="bk-qr-preview" style="margin-top:6px">
+            ${
+              state.editingBookingQrData
+                ? `<div class="qr-preview-row">
+                    <img src="${state.editingBookingQrData}" class="qr-thumb" alt="QR preview">
+                    <div style="flex:1;font-size:11.5px;color:var(--muted)">Saved image ready</div>
+                    <button type="button" class="btn btn-danger-outline btn-sm" id="btn-remove-qr">Remove</button>
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+        <div class="form-group full">
+          <label>Notes</label>
+          <textarea name="notes" rows="2" placeholder="Gate tips, ID needed, socks rule...">${esc(b.notes || "")}</textarea>
+        </div>
+        <div class="form-group full" style="display:flex;flex-direction:row;gap:8px;margin-top:4px;">
+          <button type="submit" class="btn btn-pine" style="flex:1">Save Booking</button>
+          ${!isNew ? `<button type="button" id="btn-delete-bk" class="btn btn-danger-outline">Delete</button>` : ""}
+        </div>
+      </form>
+    `;
+
+    document.getElementById("modal-backdrop").classList.add("open");
+
+    const bindRemoveQr = () => {
+      const rmBtn = document.getElementById("btn-remove-qr");
+      if (rmBtn) {
+        rmBtn.addEventListener("click", () => {
+          state.editingBookingQrData = "";
+          document.getElementById("bk-qr-preview").innerHTML = "";
+        });
+      }
+    };
+    bindRemoveQr();
+
+    document.getElementById("bk-qr-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await resizeImageToDataUrl(file, 720, 0.82);
+        state.editingBookingQrData = dataUrl;
+        document.getElementById("bk-qr-preview").innerHTML = `
+          <div class="qr-preview-row">
+            <img src="${dataUrl}" class="qr-thumb" alt="QR preview">
+            <div style="flex:1;font-size:11.5px;color:var(--emerald-ink);font-weight:700">✓ Image resized &amp; ready</div>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-remove-qr">Remove</button>
+          </div>`;
+        bindRemoveQr();
+      } catch {
+        showToast("Could not read image file");
+      }
+    });
+
+    document.getElementById("booking-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const updated = {
+        id: b.id,
+        placeId: fd.get("placeId") || "",
+        titleEn: fd.get("titleEn").trim(),
+        titleZh: fd.get("titleZh").trim(),
+        status: fd.get("status"),
+        category: fd.get("category"),
+        ref: fd.get("ref").trim(),
+        datetime: fd.get("datetime").trim(),
+        costLabel: fd.get("costLabel").trim(),
+        url: fd.get("url").trim(),
+        notes: fd.get("notes").trim(),
+        qrImage: state.editingBookingQrData || ""
+      };
+      if (isNew) state.bookings.push(updated);
+      else state.bookings = state.bookings.map((x) => (x.id === b.id ? updated : x));
+      if (saveJson(STORAGE_KEYS.bookings, state.bookings)) {
+        closeModal();
+        renderLibrary();
+        showToast("Booking saved ✓");
+      }
+    });
+
+    const delBtn = document.getElementById("btn-delete-bk");
+    if (delBtn) {
+      delBtn.addEventListener("click", () => {
+        state.bookings = state.bookings.filter((x) => x.id !== b.id);
+        saveJson(STORAGE_KEYS.bookings, state.bookings);
+        closeModal();
+        renderLibrary();
+        showToast("Booking deleted");
+      });
+    }
+  }
+
+  function closeModal() {
+    document.getElementById("modal-backdrop").classList.remove("open");
+  }
+
+  /* -------------------- TAB 4: EXPENSES -------------------- */
+  function renderExpenses() {
+    const rate = DATA.meta.mopPerHkd || 1.03;
+    let totalHkd = 0;
+    let totalMop = 0;
+    let prebookedHkd = 0;
+    let ontripHkd = 0;
+    const byCat = {};
+
+    state.expenses.forEach((ex) => {
+      const amt = Number(ex.amount) || 0;
+      const eqHkd = ex.currency === "MOP" ? amt / rate : amt;
+      if (ex.currency === "MOP") totalMop += amt;
+      else totalHkd += amt;
+      if (ex.prebooked) prebookedHkd += eqHkd;
+      else ontripHkd += eqHkd;
+      byCat[ex.category] = (byCat[ex.category] || 0) + eqHkd;
+    });
+
+    const combinedHkd = prebookedHkd + ontripHkd;
+
+    document.getElementById("budget-hero").innerHTML = `
+      <div class="bh-label">Total Logged (HKD Equivalent) · 總開支</div>
+      <div class="bh-total">HK$${formatMoney(combinedHkd)}</div>
+      <div class="bh-sub">Raw: HK$${formatMoney(totalHkd)} + MOP ${formatMoney(totalMop)} (1 HKD ≈ ${rate} MOP)</div>
+      <div class="bh-grid">
+        <div class="bh-cell"><div class="lbl">Pre-booked 預訂</div><div class="val">HK$${formatMoney(prebookedHkd)}</div></div>
+        <div class="bh-cell"><div class="lbl">On-Trip 旅途消費</div><div class="val">HK$${formatMoney(ontripHkd)}</div></div>
+      </div>
+    `;
+
+    const catEntries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    document.getElementById("cat-breakdown").innerHTML = catEntries.length
+      ? catEntries
+          .map(([cat, val]) => {
+            const pct = combinedHkd ? Math.max(4, Math.round((val / combinedHkd) * 100)) : 0;
+            return `
+          <div class="cat-row">
+            <div class="cat-row-top"><span>${esc(cat)}</span><span>HK$${formatMoney(val)} (${Math.round((val / combinedHkd) * 100)}%)</span></div>
+            <div class="cat-bar"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+          })
+          .join("")
+      : `<div style="font-size:12px;color:var(--muted)">No expenses yet.</div>`;
+
+    const listEl = document.getElementById("expenses-list");
+    listEl.innerHTML = state.expenses
+      .slice()
+      .reverse()
+      .map((ex) => {
+        const eq = ex.currency === "MOP" ? `≈ HK$${formatMoney(ex.amount / rate)}` : "";
+        const place = ex.placeId ? placeMap.get(ex.placeId) : null;
+        return `
+      <div class="expense-item" data-id="${esc(ex.id)}">
+        <div style="min-width:0">
+          <div class="exp-desc">${esc(ex.desc)}</div>
+          <div class="exp-meta">${esc(ex.day)} • ${esc(ex.category)}${ex.prebooked ? " • Pre-booked" : ""}</div>
+          ${
+            place
+              ? `<button class="exp-place-btn" data-place-id="${esc(place.id)}" type="button">${ICONS.pin} ${esc(place.nameEn.split(" (")[0])}</button>`
+              : `<span class="exp-meta" style="display:inline-block;margin-top:3px">General / Transport</span>`
+          }
+        </div>
+        <div class="exp-right">
+          <div class="exp-amt">${esc(ex.currency)} ${formatMoney(ex.amount)}</div>
+          ${eq ? `<div class="exp-sub">${eq}</div>` : ""}
+          <button class="exp-del" data-action="del" type="button">Delete</button>
+        </div>
+      </div>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll('[data-action="del"]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.closest(".expense-item").dataset.id;
+        state.expenses = state.expenses.filter((x) => x.id !== id);
+        saveJson(STORAGE_KEYS.expenses, state.expenses);
+        renderExpenses();
+        showToast("Expense removed");
+      });
+    });
+    listEl.querySelectorAll(".exp-place-btn").forEach((btn) => {
+      btn.addEventListener("click", () => jumpToPlace(btn.dataset.placeId, false));
+    });
+  }
+
+  function exportCsv() {
+    const rate = DATA.meta.mopPerHkd || 1.03;
+    const rows = [["Day", "Category", "Place", "Description", "Currency", "Amount", "HKD_Equivalent", "Prebooked"]];
+    state.expenses.forEach((ex) => {
+      const eq = ex.currency === "MOP" ? ex.amount / rate : ex.amount;
+      const place = ex.placeId ? placeMap.get(ex.placeId) : null;
+      const placeName = place ? `${place.nameEn} (${place.nameZh})` : "General / Transport";
+      rows.push([
+        ex.day,
+        ex.category,
+        `"${placeName.replace(/"/g, '""')}"`,
+        `"${String(ex.desc).replace(/"/g, '""')}"`,
+        ex.currency,
+        ex.amount,
+        eq.toFixed(2),
+        ex.prebooked ? "Yes" : "No"
+      ]);
+    });
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Macau-Trip-Expenses-2026.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("CSV downloaded ✓");
+  }
+
+  /* -------------------- Event Wiring -------------------- */
+  function bindEvents() {
+    // Bottom nav
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Places search & filters
+    document.getElementById("places-search").addEventListener("input", (e) => {
+      state.placesSearch = e.target.value;
+      renderPlaces();
+    });
+    document.querySelectorAll("#places-filters .filter-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.placesCat = btn.dataset.cat;
+        document.querySelectorAll("#places-filters .filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
+        renderPlaces();
+      });
+    });
+
+    // Library filters & add booking
+    document.querySelectorAll("#library-filters .filter-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.libraryFilter = btn.dataset.lib;
+        document.querySelectorAll("#library-filters .filter-pill").forEach((b) => b.classList.toggle("active", b === btn));
+        renderLibrary();
+      });
+    });
+    document.getElementById("btn-add-booking").addEventListener("click", () => openBookingModal(null));
+
+    // Expense form
+    document.getElementById("expense-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.expenses.push({
+        id: "exp-" + Date.now(),
+        placeId: fd.get("placeId") || "",
+        desc: fd.get("desc").trim(),
+        amount: parseFloat(fd.get("amount")),
+        currency: fd.get("currency"),
+        category: fd.get("category"),
+        day: fd.get("day"),
+        prebooked: false
+      });
+      saveJson(STORAGE_KEYS.expenses, state.expenses);
+      e.target.reset();
+      renderExpenses();
+      showToast("Expense added! ✓");
+    });
+    document.getElementById("btn-export-csv").addEventListener("click", exportCsv);
+
+    // Modal close
+    document.getElementById("modal-close").addEventListener("click", closeModal);
+    document.getElementById("modal-backdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modal-backdrop") closeModal();
+    });
+
+    // Proximity bar
+    document.getElementById("btn-geo-toggle").addEventListener("click", () => {
+      if (state.geoPrefs.simPlaceId) {
+        state.geoPrefs.simPlaceId = "";
+        document.getElementById("sim-place-select").value = "";
+      }
+      state.geoPrefs.enabled = !state.geoPrefs.enabled;
+      saveJson(STORAGE_KEYS.geo, state.geoPrefs);
+      if (state.geoPrefs.enabled) startGeoWatch();
+      else stopGeoWatch();
+      renderGeoUI(false);
+      if (state.activeTab === "places") renderPlaces();
+      if (state.activeTab === "itinerary") renderItinerary();
+    });
+
+    document.getElementById("btn-geo-test-toggle").addEventListener("click", () => {
+      document.getElementById("geo-drawer").classList.toggle("open");
+    });
+
+    document.getElementById("sim-place-select").addEventListener("change", (e) => {
+      const pid = e.target.value;
+      state.geoPrefs.simPlaceId = pid;
+      state.dismissedNearbyId = null;
+      saveJson(STORAGE_KEYS.geo, state.geoPrefs);
+      if (pid && placeMap.has(pid)) {
+        const p = placeMap.get(pid);
+        state.currentCoords = { lat: p.lat, lng: p.lng, isSim: true, simPlaceId: p.id };
+        renderGeoUI(state.geoPrefs.autoOpen);
+        if (state.activeTab === "itinerary") renderItinerary();
+        showToast(`Simulating near ${p.nameEn.split(" (")[0]}`);
+      } else {
+        state.currentCoords = null;
+        state.highlightedPlaceId = null;
+        if (state.geoPrefs.enabled) startGeoWatch();
+        renderGeoUI(false);
+        if (state.activeTab === "places") renderPlaces();
+        if (state.activeTab === "itinerary") renderItinerary();
+      }
+    });
+
+    document.getElementById("btn-sim-clear").addEventListener("click", () => {
+      state.geoPrefs.simPlaceId = "";
+      state.dismissedNearbyId = null;
+      state.highlightedPlaceId = null;
+      document.getElementById("sim-place-select").value = "";
+      state.currentCoords = null;
+      saveJson(STORAGE_KEYS.geo, state.geoPrefs);
+      if (state.geoPrefs.enabled) startGeoWatch();
+      renderGeoUI(false);
+      if (state.activeTab === "places") renderPlaces();
+      if (state.activeTab === "itinerary") renderItinerary();
+      showToast("Simulation cleared");
+    });
+
+    document.getElementById("chk-auto-open").addEventListener("change", (e) => {
+      state.geoPrefs.autoOpen = e.target.checked;
+      saveJson(STORAGE_KEYS.geo, state.geoPrefs);
+    });
+
+    document.getElementById("btn-enable-notif").addEventListener("click", () => {
+      if (!("Notification" in window)) {
+        showToast("Browser notifications not supported");
+        return;
+      }
+      Notification.requestPermission().then(() => {
+        updateNotifStateLabel();
+        showToast(`Notification permission: ${Notification.permission}`);
+      });
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.currentCoords) {
+        evaluateProximity(state.geoPrefs.autoOpen);
+      }
+    });
+
+    // Register Service Worker for offline use
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  }
+
+  /* -------------------- Init -------------------- */
+  parseInitialRoute();
+  renderHeader();
+  populatePlaceSelects();
+  bindEvents();
+
+  if (state.geoPrefs.enabled && !state.geoPrefs.simPlaceId) {
+    startGeoWatch();
+  }
+
+  const autoJumpOnStart = Boolean(state.currentCoords && state.geoPrefs.autoOpen);
+  renderGeoUI(autoJumpOnStart);
+
+  if (!autoJumpOnStart) {
+    switchTab(state.activeTab, false);
+  }
+})();

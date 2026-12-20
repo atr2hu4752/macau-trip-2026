@@ -1,0 +1,17 @@
+{
+  "name": "Macau Family Trip 2026",
+  "short_name": "Macau Trip",
+  "description": "Offline-ready bilingual Macau trip itinerary, booking wallet, and MOP/HKD expense tracker (Dec 26–28, 2026).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#F2F2F7",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

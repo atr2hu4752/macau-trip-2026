@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F2F2F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Macau Trip">
+  <title>Macau Family Trip 2026 • 澳門聖誕親子遊</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="hdr-title-group">
+        <div class="hdr-eyebrow" id="hdr-sub">Dec 26–28, 2026 · 澳門聖誕親子遊</div>
+        <h1 class="app-title" id="hdr-title">Macau Family Trip</h1>
+      </div>
+      <span class="offline-pill">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        Offline
+      </span>
+    </div>
+    <div class="header-meta" id="hdr-meta"></div>
+
+    <!-- Compact Proximity / Near Me Pill -->
+    <div class="geo-bar">
+      <div class="geo-row">
+        <button class="geo-toggle" id="btn-geo-toggle" type="button">
+          <span class="geo-dot" id="geo-dot"></span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          <span id="geo-status-text">Nearby Alerts: OFF</span>
+        </button>
+        <button class="geo-test-btn" id="btn-geo-test-toggle" type="button">Test</button>
+      </div>
+      <div class="geo-drawer" id="geo-drawer">
+        <div class="geo-drawer-title">Simulate Location · 模擬定位測試</div>
+        <div class="geo-sim-row">
+          <select id="sim-place-select" aria-label="Simulate being near a place"></select>
+          <button class="btn btn-outline btn-sm" id="btn-sim-clear" type="button">Clear</button>
+        </div>
+        <label class="geo-check">
+          <input type="checkbox" id="chk-auto-open" checked>
+          <span>Auto-open nearby place when opening app · 打開 App 自動跳至附近地點</span>
+        </label>
+        <div class="geo-drawer-actions">
+          <button class="btn btn-primary btn-sm" id="btn-enable-notif" type="button">Enable Notifications</button>
+          <span class="geo-notif-state" id="geo-notif-state"></span>
+        </div>
+        <p class="geo-note">
+          Note: Web PWAs detect proximity while the app is open or resumed (background geofencing isn’t supported on iOS Safari without a native wrapper). Use <strong>Test</strong> above to preview from home.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Vivid Emerald Proximity Banner (shown when near or simulating a place) -->
+  <div class="nearby-banner" id="nearby-banner" role="status" aria-live="polite"></div>
+
+  <main class="app-main">
+    <!-- ==================== TAB 1: ITINERARY ==================== -->
+    <section class="tab-panel active" id="tab-itinerary">
+      <div class="day-pills" id="day-pills"></div>
+      <div class="day-overview" id="day-overview"></div>
+      <div class="alerts-box" id="alerts-box"></div>
+      <div class="stops-list" id="stops-list"></div>
+    </section>
+
+    <!-- ==================== TAB 2: PLACES ==================== -->
+    <section class="tab-panel" id="tab-places">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Places · 地點總覽</div>
+          <div class="section-sub">Descriptions, hours, Planetarium showtimes &amp; floor guide.</div>
+        </div>
+      </div>
+      <div class="search-row">
+        <svg class="search-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input type="search" id="places-search" placeholder="Search places, shows, 天文館, egg tarts…">
+      </div>
+      <div class="filter-pills" id="places-filters">
+        <button class="filter-pill active" data-cat="all" type="button">All</button>
+        <button class="filter-pill" data-cat="hotel" type="button">Hotel</button>
+        <button class="filter-pill" data-cat="site" type="button">Sites</button>
+        <button class="filter-pill" data-cat="food" type="button">Food</button>
+        <button class="filter-pill" data-cat="event" type="button">Events</button>
+      </div>
+      <div class="places-count" id="places-count"></div>
+      <div class="places-list" id="places-list"></div>
+    </section>
+
+    <!-- ==================== TAB 3: REFERENCE LIBRARY ==================== -->
+    <section class="tab-panel" id="tab-library">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Library · 資料庫</div>
+          <div class="section-sub">Bookings, offline QR codes, official links &amp; bus info.</div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-add-booking" type="button">+ Add</button>
+      </div>
+      <div class="filter-pills" id="library-filters">
+        <button class="filter-pill active" data-lib="all" type="button">All</button>
+        <button class="filter-pill" data-lib="bookings" type="button">Bookings</button>
+        <button class="filter-pill" data-lib="qr" type="button">QR Codes</button>
+        <button class="filter-pill" data-lib="links" type="button">Links</button>
+      </div>
+      <div id="library-content"></div>
+    </section>
+
+    <!-- ==================== TAB 4: EXPENSES ==================== -->
+    <section class="tab-panel" id="tab-expenses">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Expenses · 旅途開支</div>
+          <div class="section-sub">Tag each expense to a place · Saved offline (MOP / HKD).</div>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-export-csv" type="button">Export CSV</button>
+      </div>
+      <div class="budget-hero" id="budget-hero"></div>
+
+      <div class="card" id="expense-form-card">
+        <div class="card-title"><span>Log Expense · 新增開支</span></div>
+        <form id="expense-form" class="form-grid">
+          <div class="form-group full">
+            <label for="exp-place">Related Place 相關地點</label>
+            <select name="placeId" id="exp-place"></select>
+          </div>
+          <div class="form-group full">
+            <label for="exp-desc">Description 項目</label>
+            <input id="exp-desc" name="desc" required placeholder="e.g. Macau Tower Lunch Buffet / Egg Tarts 葡撻">
+          </div>
+          <div class="form-group">
+            <label for="exp-amount">Amount 金額</label>
+            <input id="exp-amount" name="amount" type="number" step="0.01" min="0.01" required placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label for="exp-currency">Currency 貨幣</label>
+            <select id="exp-currency" name="currency">
+              <option value="MOP">MOP 澳門元</option>
+              <option value="HKD">HKD 港元</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="exp-category">Category 類別</label>
+            <select id="exp-category" name="category">
+              <option value="Dining">Dining 餐飲</option>
+              <option value="Transport">Transport 交通</option>
+              <option value="Tickets">Tickets 門票</option>
+              <option value="Shopping">Shopping 購物</option>
+              <option value="Lodging">Lodging 住宿</option>
+              <option value="Other">Other 其他</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="exp-day">Day 日子</label>
+            <select id="exp-day" name="day">
+              <option value="Day 1">Day 1 (Dec 26)</option>
+              <option value="Day 2">Day 2 (Dec 27)</option>
+              <option value="Day 3">Day 3 (Dec 28)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <button type="submit" class="btn btn-primary" style="width:100%">Add Expense · 加入開支</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>By Category · 類別統計</span></div>
+        <div id="cat-breakdown"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>All Expenses · 所有開支</span></div>
+        <div id="expenses-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Primary">
+    <button class="nav-btn active" data-tab="itinerary" type="button">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
+      <span class="lbl">Itinerary</span>
+      <span class="lbl-zh">行程</span>
+    </button>
+    <button class="nav-btn" data-tab="places" type="button">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+      <span class="lbl">Places</span>
+      <span class="lbl-zh">地點</span>
+    </button>
+    <button class="nav-btn" data-tab="library" type="button">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+      <span class="lbl">Library</span>
+      <span class="lbl-zh">資料庫</span>
+    </button>
+    <button class="nav-btn" data-tab="expenses" type="button">
+      <span class="ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20"/><circle cx="16.5" cy="15" r="1.2" fill="currentColor" stroke="none"/></svg></span>
+      <span class="lbl">Expenses</span>
+      <span class="lbl-zh">開支</span>
+    </button>
+  </nav>
+
+  <!-- Modal for editing/adding bookings or viewing QR codes -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title" id="modal-title">Edit Booking</div>
+        <button class="modal-close" id="modal-close" aria-label="Close" type="button">×</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./trip-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
