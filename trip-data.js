@@ -33,6 +33,7 @@ window.TRIP_DATA = {
       checkIn: "Sat, Dec 26, 2026",
       checkOut: "Mon, Dec 28, 2026",
       confirmation: "1800032213",
+      phone: "+853 2856 7888",
       guest: "Lick Him Dennis Chiu",
       totalHkd: 2677.23,
       mapsUrl: "https://www.google.com/maps/search/?api=1&query=Artyzen+Grand+Lapa+Macau",
@@ -61,8 +62,8 @@ window.TRIP_DATA = {
       hours: "Check-in 15:00 • Check-out 11:00–12:00 (bag drop anytime)",
       introEn: "Your warm resort-style base on the Macau Peninsula right across from Sands Macao. Walking distance to Fisherman’s Wharf, Grand Prix Museum, and Science Center.",
       introZh: "位於澳門半島的度假風住宿基地，對面即為澳門金沙；步行可達漁人碼頭、大賽車博物館及科學館。",
-      usefulInfoEn: "Conf #1800032213 • Under Lick Him Dennis Chiu • 2 nights (HK$2,677.23). Address: 956-1110 Avenida da Amizade, Macao.",
-      usefulInfoZh: "預訂編號 #1800032213 • 住客：Lick Him Dennis Chiu • 兩晚 HK$2,677.23。地址：澳門友誼大馬路956-1110號。",
+      usefulInfoEn: "Conf #1800032213 • Deluxe Twin (Non-Smoking, 2A+2K) • Under Lick Him Dennis Chiu • 2 nights (HK$2,677.23). Tel: +853 2856 7888 • Free Wi-Fi, Coffee/Tea & Express Check-in • Free cancel before Dec 25 • Bring photo ID showing address.",
+      usefulInfoZh: "預訂編號 #1800032213 • 豪華雙床房（禁煙，2大2小）• 住客：Lick Him Dennis Chiu • 兩晚 HK$2,677.23。電話：+853 2856 7888 • 免費Wi-Fi、咖啡/茶及特快登記入住 • 12/25 前免費取消 • 入住須出示顯示地址之附相片證件。",
       gotchas: [
         { en: "Store bags free at concierge on Day 1 & Day 3", zh: "Day 1 及 Day 3 可免費寄存行李於禮賓部" },
         { en: "Cross-border bus to Sands Macao stops right opposite", zh: "直通巴往澳門金沙正正停於酒店對面" }
@@ -777,8 +778,8 @@ window.TRIP_DATA = {
       alerts: [
         {
           type: "showtime",
-          textEn: "Macau Tower 360° Café Lunch Buffet booked slot: 11:30–13:00! Confirm reservation ahead.",
-          textZh: "澳門旅遊塔旋轉餐廳自助午餐時段：11:30–13:00！記得預先訂座。"
+          textEn: "✓ Macau Tower 360° Café Lunch Buffet CONFIRMED (11:30–13:00, Trip.com, 2A+2K). Show 4 QR vouchers at entrance; free cancel before Dec 27 23:00.",
+          textZh: "✓ 澳門旅遊塔 360° 旋轉餐廳自助午餐已確認（11:30–13:00，Trip.com，2大2小）。入場出示 4 個二維碼憑證；12/27 23:00 前免費取消。"
         },
         {
           type: "tip",
@@ -807,7 +808,7 @@ window.TRIP_DATA = {
           order: 1,
           timeHint: "10:45–13:15",
           badges: [
-            { type: "meal", labelEn: "11:30–13:00 Buffet", labelZh: "11:30–13:00 自助午餐" },
+            { type: "meal", labelEn: "✓ 11:30–13:00 Buffet", labelZh: "已訂 11:30–13:00 自助午餐", bookingId: "bk-tower" },
             { type: "tip", labelEn: "Bus 32 Next", labelZh: "後接巴士 32" }
           ],
           transportOptions: [
@@ -853,7 +854,23 @@ window.TRIP_DATA = {
         url: "",
         pdfData: "",
         pdfName: "",
-        notes: "Under Lick Him Dennis Chiu • 956-1110 Avenida da Amizade, Macao",
+        notes: "Agoda • Deluxe Twin (Non-Smoking, 2A+2K) • Free Wi-Fi & Express Check-in • Free cancel before Dec 25 • Tel: +853 2856 7888 • Show photo ID with address & voucher at check-in.",
+        qrImage: ""
+      },
+      {
+        id: "bk-insurance",
+        placeId: "",
+        titleEn: "Allianz Travel Insurance (Gold Plan)",
+        titleZh: "安聯旅遊保險（單次來回 - 金計劃）",
+        category: "Insurance",
+        status: "confirmed",
+        ref: "",
+        datetime: "Dec 26–28, 2026 (Issued Dec 19)",
+        costLabel: "HK$254.65",
+        url: "https://www.allianz-travel.com.hk/zh_HK/make-a-claim.html",
+        pdfData: "",
+        pdfName: "",
+        notes: "24h Emergency Medical: +852 2193 5875 • Single Trip Gold Plan (Macau, 4 pax, incl. IA levy) • Add Policy # & attach policy PDF privately via Edit / QR (syncs via Secret Gist).",
         qrImage: ""
       },
       {
@@ -904,12 +921,14 @@ window.TRIP_DATA = {
         titleEn: "Macau Tower + 11:30–13:00 Lunch Buffet",
         titleZh: "澳門旅遊塔觀光層 + 11:30–13:00 旋轉餐廳自助午餐",
         category: "Dining",
-        status: "to_book",
+        status: "confirmed",
         ref: "",
         datetime: "Mon Dec 28 (11:30–13:00)",
-        costLabel: "Est. MOP 1,000–1,400",
-        url: "https://www.macautower.com.mo/",
-        notes: "360° Café revolving restaurant lunch buffet slot: 11:30–13:00 (confirm observation deck bundle!).",
+        costLabel: "HK$835.80 (PayMe, -$40)",
+        url: "",
+        pdfData: "",
+        pdfName: "",
+        notes: "Trip.com • 2 Adults (12+) + 2 Kids (3–11) • HK$875.80 − HK$40 PayMe = HK$835.80 • Free cancel before Dec 27 23:00 • Attach Trip.com PDF (4 QR vouchers) via Edit / QR.",
         qrImage: ""
       },
       {
@@ -983,6 +1002,27 @@ window.TRIP_DATA = {
         titleZh: "澳門雅辰酒店地圖定位",
         descEn: "956-1110 Avenida da Amizade (opposite Sands Macao).",
         url: "https://www.google.com/maps/search/?api=1&query=Artyzen+Grand+Lapa+Macau"
+      },
+      {
+        icon: "🛡️",
+        titleEn: "Allianz Travel Insurance — Claims & Support",
+        titleZh: "安聯旅遊保險 — 查詢及索償申請",
+        descEn: "24h Emergency Medical: +852 2193 5875 · Online claims portal.",
+        url: "https://www.allianz-travel.com.hk/zh_HK/make-a-claim.html"
+      },
+      {
+        icon: "📋",
+        titleEn: "Allianz Gold Plan — Schedule of Benefits (PDF)",
+        titleZh: "安聯旅遊保險 — 保障表 (PDF)",
+        descEn: "Official benefit limits summary (hosted by Allianz).",
+        url: "https://allianzprd-2025-wd-h4h7ckehdxgfe8e5.southeastasia-01.azurewebsites.net/media/5ecbgm0v/20251023_azti21a_b2c-travel-schedule-of-benefits.pdf"
+      },
+      {
+        icon: "📑",
+        titleEn: "Allianz Travel Insurance — Policy Wording (PDF)",
+        titleZh: "安聯旅遊保險 — 保單條款 (PDF)",
+        descEn: "Full terms, conditions & exclusions (2.3 MB official PDF).",
+        url: "https://allianzprd-2025-wd-h4h7ckehdxgfe8e5.southeastasia-01.azurewebsites.net/media/hagm2lhe/20250919_azti21a_allianz-travel-insurance-policy-wording_final.pdf"
       }
     ],
     survivalCards: [
@@ -999,6 +1039,8 @@ window.TRIP_DATA = {
         titleEn: "🆘 Emergency & Hotlines",
         titleZh: "緊急求助及旅遊熱線",
         lines: [
+          "Allianz 24h Emergency Medical: +852 2193 5875",
+          "Artyzen Grand Lapa Hotel: +853 2856 7888",
           "Police / Fire / Ambulance: 999 / 110 / 112",
           "Macau Tourism Hotline: +853 2833 3000",
           "Hotel Conf #: 1800032213 (Artyzen Grand Lapa Macau)"
@@ -1017,6 +1059,26 @@ window.TRIP_DATA = {
       currency: "HKD",
       category: "Lodging",
       day: "Day 1",
+      prebooked: true
+    },
+    {
+      id: "exp-insurance",
+      placeId: "",
+      desc: "Allianz Travel Insurance (Gold Plan, 4 pax)",
+      amount: 254.65,
+      currency: "HKD",
+      category: "Other",
+      day: "Day 1",
+      prebooked: true
+    },
+    {
+      id: "exp-buffet",
+      placeId: "macau-tower",
+      desc: "Macau Tower 360° Café Lunch Buffet (2A+2K, PayMe -$40)",
+      amount: 835.8,
+      currency: "HKD",
+      category: "Dining",
+      day: "Day 3",
       prebooked: true
     }
   ]

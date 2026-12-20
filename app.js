@@ -107,6 +107,55 @@
   if (!state.tombstones.expenses) state.tombstones.expenses = {};
   if (!state.sync.filename) state.sync.filename = "macau-trip-sync.json";
 
+  function mergeSeededDefaults(list, seeds, tombstones, insertAfterMap = {}) {
+    let changed = false;
+    const byId = new Map(list.map((item) => [item.id, item]));
+    const next = list.map((item) => ({ ...item, updatedAt: Number(item.updatedAt) || 0 }));
+    for (const seed of seeds) {
+      if (tombstones && tombstones[seed.id]) continue;
+      if (!byId.has(seed.id)) {
+        const entry = { ...structuredClone(seed), updatedAt: 0 };
+        const afterId = insertAfterMap[seed.id];
+        const afterIdx = afterId ? next.findIndex((x) => x.id === afterId) : -1;
+        if (afterIdx >= 0) next.splice(afterIdx + 1, 0, entry);
+        else next.push(entry);
+        byId.set(seed.id, entry);
+        changed = true;
+      } else {
+        const idx = next.findIndex((x) => x.id === seed.id);
+        if (idx >= 0 && next[idx].updatedAt === 0) {
+          const cur = next[idx];
+          const refreshed = { ...structuredClone(seed), updatedAt: 0 };
+          if (cur.qrImage || "qrImage" in seed) refreshed.qrImage = cur.qrImage || seed.qrImage || "";
+          if (cur.pdfData || "pdfData" in seed) refreshed.pdfData = cur.pdfData || seed.pdfData || "";
+          if (cur.pdfName || "pdfName" in seed) refreshed.pdfName = cur.pdfName || seed.pdfName || "";
+          if (JSON.stringify(cur) !== JSON.stringify(refreshed)) {
+            next[idx] = refreshed;
+            changed = true;
+          }
+        }
+      }
+    }
+    return { list: next, changed };
+  }
+
+  {
+    const mb = mergeSeededDefaults(state.bookings, DATA.library.bookings, state.tombstones.bookings, {
+      "bk-insurance": "bk-hotel"
+    });
+    if (mb.changed) {
+      state.bookings = mb.list;
+      saveJson(STORAGE_KEYS.bookings, state.bookings);
+    }
+    const me = mergeSeededDefaults(state.expenses, DATA.expenses, state.tombstones.expenses, {
+      "exp-insurance": "exp-hotel"
+    });
+    if (me.changed) {
+      state.expenses = me.list;
+      saveJson(STORAGE_KEYS.expenses, state.expenses);
+    }
+  }
+
   function normVisitedEntry(v) {
     if (v && typeof v === "object" && "val" in v) {
       return { val: Boolean(v.val), ts: Number(v.ts) || 0 };
@@ -1016,6 +1065,11 @@
         )
         .join("");
 
+      const linkifyPhones = (escapedStr) =>
+        escapedStr.replace(/(\+85[23]\s?\d{4}\s?\d{4})/g, (m) => {
+          const tel = m.replace(/\s+/g, "");
+          return `<a href="tel:${tel}" style="color:var(--primary);font-weight:700;text-decoration:none">${m}</a>`;
+        });
       html += `<div class="lib-section-label"><span>Quick Survival Reference · 旅途速查卡</span></div>`;
       html += DATA.library.survivalCards
         .map(
@@ -1023,7 +1077,7 @@
         <div class="survival-card">
           <div class="sv-title">${esc(c.titleEn)}</div>
           <div class="sv-zh">${esc(c.titleZh)}</div>
-          <ul>${c.lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
+          <ul>${c.lines.map((line) => `<li>${linkifyPhones(esc(line))}</li>`).join("")}</ul>
         </div>`
         )
         .join("");
@@ -1214,7 +1268,7 @@
         <div class="form-group">
           <label>Category</label>
           <select name="category">
-            ${["Hotel", "Transport", "Attraction", "Show", "Dining", "Other"]
+            ${["Hotel", "Insurance", "Transport", "Attraction", "Show", "Dining", "Other"]
               .map((c) => `<option ${b.category === c ? "selected" : ""}>${c}</option>`)
               .join("")}
           </select>
