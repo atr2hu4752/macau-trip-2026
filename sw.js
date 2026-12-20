@@ -1,4 +1,4 @@
-const CACHE_NAME = "macau-trip-pwa-v6";
+const CACHE_NAME = "macau-trip-pwa-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,6 +25,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  // Never cache cross-origin API calls (e.g. api.github.com / gist.githubusercontent.com)
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

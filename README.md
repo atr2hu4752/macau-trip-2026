@@ -14,6 +14,12 @@ Offline-ready bilingual mobile web app for **Sat, Dec 26 – Mon, Dec 28, 2026**
 - **Test from home:** Tap **🧪 Test** below the header and choose any stop from the dropdown to simulate being right next to it (or open `index.html#places&sim=macao-science-center`).
 - *Note:* Pure web PWAs only evaluate proximity while the app is open or resumed — iOS Safari does not support closed-app background geofencing without a native wrapper.
 
+## Shared Family Sync (Secret GitHub Gist)
+- Tap **Sync** in the top-right header to sync **everything** — **Expenses**, **Bookings (including QR screenshots)**, and **Visited checkmarks** — across both phones using a **secret GitHub Gist**.
+- **One-time setup:** Create a Classic GitHub Personal Access Token (`Settings → Developer settings → Personal access tokens → Tokens (classic)`) with **only the `gist` scope** enabled. Paste it in **Sync**, leave Gist ID blank, and tap **Save & Sync Now** to auto-create your private secret Gist.
+- **Spouse setup:** Tap **Copy Spouse Setup Link** in Sync Settings and send it privately to your spouse (e.g. WhatsApp). When opened on their phone, the app strips the token from the URL bar and asks to confirm connecting.
+- Offline edits queue locally and merge conflict-free by timestamp once back online.
+
 ## Editing Trip Data
 All stops, GPS coordinates, showtimes, bookings, and links live in one file: `trip-data.js`.
 

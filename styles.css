@@ -90,6 +90,32 @@ input, select, textarea {
   color: var(--ink);
   margin-top: 1px;
 }
+.header-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.sync-pill.off { background: var(--primary-soft); color: var(--primary); }
+.sync-pill.synced { background: var(--emerald-soft); color: #0F7B4C; }
+.sync-pill.syncing { background: var(--primary-soft); color: var(--primary); }
+.sync-pill.pending { background: var(--amber-soft); color: var(--amber); }
+.sync-pill.error { background: var(--danger-soft); color: var(--danger); }
+
 .offline-pill {
   display: inline-flex;
   align-items: center;
@@ -102,7 +128,6 @@ input, select, textarea {
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
-  margin-top: 2px;
 }
 .header-meta {
   display: flex;
@@ -1106,6 +1131,51 @@ input, select, textarea {
   background: #FFFFFF;
   border: 1px solid #E5E5EA;
   margin-bottom: 10px;
+}
+
+/* ---------------- Sync Settings Modal ---------------- */
+.sync-status-card {
+  background: var(--surface-sub);
+  border: 1px solid #E5E5EA;
+  border-radius: 13px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.sync-st-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.sync-st-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+.sync-st-meta { font-size: 11.2px; color: var(--muted); margin-top: 3px; }
+.sync-st-err {
+  margin-top: 6px;
+  font-size: 11.2px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.sync-help {
+  margin-top: 10px;
+  background: var(--surface-sub);
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 11.2px;
+  color: var(--ink-2);
+  border: 1px solid #E5E5EA;
+}
+.sync-help summary { font-weight: 700; color: var(--primary); cursor: pointer; }
+.sync-help ol { padding-left: 17px; margin-top: 6px; display: flex; flex-direction: column; gap: 3px; line-height: 1.38; }
+.sync-warn {
+  margin-top: 8px;
+  font-size: 10.8px;
+  color: #92400E;
+  background: #FFF8EB;
+  border-radius: 9px;
+  padding: 7px 9px;
+  line-height: 1.34;
 }
 
 /* ---------------- Frosted iOS Bottom Tab Bar ---------------- */

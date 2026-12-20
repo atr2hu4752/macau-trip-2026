@@ -10,7 +10,9 @@
     visited: "macau_visited_v4",
     bookings: "macau_bookings_v4",
     expenses: "macau_expenses_v4",
-    geo: "macau_geo_v4"
+    geo: "macau_geo_v4",
+    sync: "macau_sync_v4",
+    tombstones: "macau_tombstones_v4"
   };
 
   const ICONS = {
@@ -58,6 +60,19 @@
     visited: loadJson(STORAGE_KEYS.visited, {}),
     bookings: loadJson(STORAGE_KEYS.bookings, null),
     expenses: loadJson(STORAGE_KEYS.expenses, null),
+    tombstones: loadJson(STORAGE_KEYS.tombstones, { bookings: {}, expenses: {} }),
+    sync: loadJson(STORAGE_KEYS.sync, {
+      token: "",
+      gistId: "",
+      filename: "macau-trip-sync.json",
+      lastSyncedAt: 0,
+      dirty: false
+    }),
+    syncInFlight: false,
+    syncLastPullAttempt: 0,
+    syncError: "",
+    openSyncOnLoad: false,
+    pendingSyncInvite: null,
     geoPrefs: loadJson(STORAGE_KEYS.geo, {
       enabled: false,
       autoOpen: true,
@@ -72,12 +87,37 @@
   };
 
   if (!Array.isArray(state.bookings) || state.bookings.length === 0) {
-    state.bookings = structuredClone(DATA.library.bookings);
+    state.bookings = structuredClone(DATA.library.bookings).map((b) => ({ ...b, updatedAt: 0 }));
     saveJson(STORAGE_KEYS.bookings, state.bookings);
+  } else {
+    state.bookings = state.bookings.map((b) => ({ ...b, updatedAt: Number(b.updatedAt) || 0 }));
   }
   if (!Array.isArray(state.expenses) || state.expenses.length === 0) {
-    state.expenses = structuredClone(DATA.expenses);
+    state.expenses = structuredClone(DATA.expenses).map((ex) => ({ ...ex, updatedAt: 0 }));
     saveJson(STORAGE_KEYS.expenses, state.expenses);
+  } else {
+    state.expenses = state.expenses.map((ex) => ({ ...ex, updatedAt: Number(ex.updatedAt) || 0 }));
+  }
+  if (!state.tombstones || typeof state.tombstones !== "object") {
+    state.tombstones = { bookings: {}, expenses: {} };
+  }
+  if (!state.tombstones.bookings) state.tombstones.bookings = {};
+  if (!state.tombstones.expenses) state.tombstones.expenses = {};
+  if (!state.sync.filename) state.sync.filename = "macau-trip-sync.json";
+
+  function normVisitedEntry(v) {
+    if (v && typeof v === "object" && "val" in v) {
+      return { val: Boolean(v.val), ts: Number(v.ts) || 0 };
+    }
+    return { val: Boolean(v), ts: v ? 1 : 0 };
+  }
+  function isStopVisited(id) {
+    return normVisitedEntry(state.visited[id]).val;
+  }
+  function setStopVisited(id, val) {
+    state.visited[id] = { val: Boolean(val), ts: Date.now() };
+    saveJson(STORAGE_KEYS.visited, state.visited);
+    markDirtyAndScheduleSync();
   }
 
   const placeMap = new Map(DATA.places.map((p) => [p.id, p]));
@@ -236,14 +276,38 @@
     const rawHash = (window.location.hash || "").replace(/^#/, "");
     let hashTab = "";
     let hashSim = "";
+    const hashParams = {};
 
     if (rawHash) {
       const parts = rawHash.split("&");
       hashTab = parts[0];
       for (const part of parts.slice(1)) {
-        const [k, v] = part.split("=");
-        if (k === "sim" && v) hashSim = decodeURIComponent(v);
+        const eq = part.indexOf("=");
+        if (eq > 0) {
+          const k = part.slice(0, eq);
+          const v = decodeURIComponent(part.slice(eq + 1));
+          hashParams[k] = v;
+          if (k === "sim" && v) hashSim = v;
+        }
       }
+    }
+
+    // Handle one-tap spouse sync invite link & immediately scrub token from URL bar
+    if (hashTab === "sync" && hashParams.gist && hashParams.token) {
+      state.pendingSyncInvite = {
+        gistId: hashParams.gist.trim(),
+        token: hashParams.token.trim(),
+        filename: (hashParams.file || "macau-trip-sync.json").trim()
+      };
+      state.activeTab = "itinerary";
+      history.replaceState(null, "", "#itinerary");
+      return;
+    }
+
+    if (hashTab === "sync-settings") {
+      state.openSyncOnLoad = true;
+      state.activeTab = "itinerary";
+      return;
     }
 
     const simFromUrl = params.get("sim") || hashSim;
@@ -452,6 +516,7 @@
     if (tab === "places") renderPlaces();
     if (tab === "library") renderLibrary();
     if (tab === "expenses") renderExpenses();
+    maybeBackgroundPull();
   }
 
   function jumpToPlace(placeId, highlight = false, scroll = true) {
@@ -521,7 +586,7 @@
 
     const day = DATA.days.find((d) => d.id === state.activeDay) || DATA.days[0];
     const total = day.stops.length;
-    const done = day.stops.filter((s) => state.visited[s.id]).length;
+    const done = day.stops.filter((s) => isStopVisited(s.id)).length;
     const pct = total ? Math.round((done / total) * 100) : 0;
 
     document.getElementById("day-overview").innerHTML = `
@@ -550,7 +615,7 @@
     listEl.innerHTML = day.stops
       .map((s, idx) => {
         const place = placeMap.get(s.placeId);
-        const isVisited = Boolean(state.visited[s.id]);
+        const isVisited = isStopVisited(s.id);
         const isExpanded = state.expandedStopIds.has(s.id);
         const dist = getDistanceToPlace(place);
 
@@ -626,10 +691,10 @@
       });
       card.querySelector('[data-action="visit"]').addEventListener("click", (e) => {
         e.stopPropagation();
-        state.visited[id] = !state.visited[id];
-        saveJson(STORAGE_KEYS.visited, state.visited);
+        const nextVal = !isStopVisited(id);
+        setStopVisited(id, nextVal);
         renderItinerary();
-        showToast(state.visited[id] ? "Marked visited! ✓" : "Unmarked");
+        showToast(nextVal ? "Marked visited! ✓" : "Unmarked");
       });
       const placeBtn = card.querySelector('[data-action="place"]');
       if (placeBtn) {
@@ -1079,7 +1144,7 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const dataUrl = await resizeImageToDataUrl(file, 720, 0.82);
+        const dataUrl = await resizeImageToDataUrl(file, 640, 0.78);
         state.editingBookingQrData = dataUrl;
         document.getElementById("bk-qr-preview").innerHTML = `
           <div class="qr-preview-row">
@@ -1108,11 +1173,15 @@
         costLabel: fd.get("costLabel").trim(),
         url: fd.get("url").trim(),
         notes: fd.get("notes").trim(),
-        qrImage: state.editingBookingQrData || ""
+        qrImage: state.editingBookingQrData || "",
+        updatedAt: Date.now()
       };
       if (isNew) state.bookings.push(updated);
       else state.bookings = state.bookings.map((x) => (x.id === b.id ? updated : x));
+      delete state.tombstones.bookings[b.id];
+      saveJson(STORAGE_KEYS.tombstones, state.tombstones);
       if (saveJson(STORAGE_KEYS.bookings, state.bookings)) {
+        markDirtyAndScheduleSync();
         closeModal();
         renderLibrary();
         showToast("Booking saved ✓");
@@ -1123,7 +1192,10 @@
     if (delBtn) {
       delBtn.addEventListener("click", () => {
         state.bookings = state.bookings.filter((x) => x.id !== b.id);
+        state.tombstones.bookings[b.id] = Date.now();
+        saveJson(STORAGE_KEYS.tombstones, state.tombstones);
         saveJson(STORAGE_KEYS.bookings, state.bookings);
+        markDirtyAndScheduleSync();
         closeModal();
         renderLibrary();
         showToast("Booking deleted");
@@ -1211,7 +1283,10 @@
       btn.addEventListener("click", () => {
         const id = btn.closest(".expense-item").dataset.id;
         state.expenses = state.expenses.filter((x) => x.id !== id);
+        state.tombstones.expenses[id] = Date.now();
+        saveJson(STORAGE_KEYS.tombstones, state.tombstones);
         saveJson(STORAGE_KEYS.expenses, state.expenses);
+        markDirtyAndScheduleSync();
         renderExpenses();
         showToast("Expense removed");
       });
@@ -1250,8 +1325,438 @@
     showToast("CSV downloaded ✓");
   }
 
+  /* -------------------- SECRET GITHUB GIST SYNC -------------------- */
+  function isSyncConfigured() {
+    return Boolean(state.sync.token && state.sync.gistId);
+  }
+  function formatTimeAgo(ts) {
+    if (!ts) return "Never";
+    const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 15) return "Just now";
+    if (sec < 60) return `${sec}s ago`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min}m ago`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}h ago`;
+    return new Date(ts).toLocaleDateString();
+  }
+  function updateSyncPill() {
+    const pill = document.getElementById("btn-sync-open");
+    const txt = document.getElementById("sync-pill-text");
+    if (!pill || !txt) return;
+    pill.classList.remove("off", "synced", "syncing", "pending", "error");
+    if (!isSyncConfigured()) {
+      pill.classList.add("off");
+      txt.textContent = "Sync";
+    } else if (state.syncInFlight) {
+      pill.classList.add("syncing");
+      txt.textContent = "Syncing…";
+    } else if (state.syncError) {
+      pill.classList.add("error");
+      txt.textContent = "Retry";
+    } else if (state.sync.dirty || !navigator.onLine) {
+      pill.classList.add("pending");
+      txt.textContent = "Pending";
+    } else {
+      pill.classList.add("synced");
+      txt.textContent = "Synced";
+    }
+  }
+  function buildSyncPayload() {
+    const visitedNorm = {};
+    Object.keys(state.visited || {}).forEach((k) => {
+      visitedNorm[k] = normVisitedEntry(state.visited[k]);
+    });
+    return {
+      version: 1,
+      updatedAt: Date.now(),
+      visited: visitedNorm,
+      bookings: state.bookings,
+      expenses: state.expenses,
+      tombstones: state.tombstones
+    };
+  }
+  function gistHeaders(token) {
+    return {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json"
+    };
+  }
+  function mergeVisited(localV, remoteV) {
+    const out = {};
+    const keys = new Set([...Object.keys(localV || {}), ...Object.keys(remoteV || {})]);
+    keys.forEach((k) => {
+      const a = normVisitedEntry(localV?.[k]);
+      const b = normVisitedEntry(remoteV?.[k]);
+      out[k] = b.ts > a.ts ? b : a;
+    });
+    return out;
+  }
+  function mergeCollection(localList, remoteList, localTombs, remoteTombs, sortMode) {
+    const tombs = {};
+    const tKeys = new Set([...Object.keys(localTombs || {}), ...Object.keys(remoteTombs || {})]);
+    tKeys.forEach((k) => {
+      tombs[k] = Math.max(Number(localTombs?.[k]) || 0, Number(remoteTombs?.[k]) || 0);
+    });
+    const byId = new Map();
+    const ingest = (item) => {
+      if (!item || !item.id) return;
+      const upd = Number(item.updatedAt) || 0;
+      const prev = byId.get(item.id);
+      if (!prev || upd > (Number(prev.updatedAt) || 0)) {
+        byId.set(item.id, { ...item, updatedAt: upd });
+      }
+    };
+    (localList || []).forEach(ingest);
+    (remoteList || []).forEach(ingest);
+
+    const list = [];
+    byId.forEach((item, id) => {
+      const tombTs = tombs[id] || 0;
+      if (tombTs && tombTs >= (Number(item.updatedAt) || 0)) return;
+      list.push(item);
+    });
+
+    if (sortMode === "expenses") {
+      list.sort((a, b) => {
+        if (Boolean(a.prebooked) !== Boolean(b.prebooked)) return a.prebooked ? -1 : 1;
+        return (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0) || String(a.id).localeCompare(String(b.id));
+      });
+    }
+    return { list, tombs };
+  }
+  function canonicalSnapshot(visited, bookings, expenses, tombstones) {
+    const vKeys = Object.keys(visited || {}).sort();
+    const vObj = {};
+    vKeys.forEach((k) => (vObj[k] = normVisitedEntry(visited[k])));
+    const sortById = (arr) =>
+      [...(arr || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return JSON.stringify({
+      visited: vObj,
+      bookings: sortById(bookings),
+      expenses: sortById(expenses),
+      tombstones: {
+        bookings: Object.fromEntries(Object.entries(tombstones?.bookings || {}).sort()),
+        expenses: Object.fromEntries(Object.entries(tombstones?.expenses || {}).sort())
+      }
+    });
+  }
+  async function createSecretGist(token, filename) {
+    const res = await fetch("https://api.github.com/gists", {
+      method: "POST",
+      headers: gistHeaders(token),
+      body: JSON.stringify({
+        description: "Macau Family Trip 2026 Sync Data",
+        public: false,
+        files: {
+          [filename]: {
+            content: JSON.stringify(buildSyncPayload(), null, 2)
+          }
+        }
+      })
+    });
+    if (!res.ok) {
+      const msg = res.status === 401 ? "Invalid token or missing 'gist' permission (401)." : `GitHub API error (${res.status}).`;
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    return data.id;
+  }
+  async function fetchGistData(cfg) {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`, {
+      method: "GET",
+      headers: gistHeaders(cfg.token),
+      cache: "no-store"
+    });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) throw new Error("Token rejected (check 'gist' scope).");
+      if (res.status === 404) throw new Error("Secret Gist ID not found (404).");
+      throw new Error(`Failed to fetch Gist (${res.status}).`);
+    }
+    const gist = await res.json();
+    const file = gist.files?.[cfg.filename];
+    if (!file) return null;
+    let content = file.content || "";
+    if (file.truncated && file.raw_url) {
+      const rawRes = await fetch(file.raw_url, { cache: "no-store" });
+      if (!rawRes.ok) throw new Error("Failed to download full Gist file.");
+      content = await rawRes.text();
+    }
+    if (!content.trim()) return null;
+    return JSON.parse(content);
+  }
+  async function pushGistData(cfg, payload) {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cfg.gistId)}`, {
+      method: "PATCH",
+      headers: gistHeaders(cfg.token),
+      body: JSON.stringify({
+        files: {
+          [cfg.filename]: {
+            content: JSON.stringify(payload, null, 2)
+          }
+        }
+      })
+    });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) throw new Error("Token lacks write access ('gist' scope).");
+      throw new Error(`Failed to update Gist (${res.status}).`);
+    }
+  }
+  async function syncWithGist({ silent = false, forcePush = false } = {}) {
+    if (!isSyncConfigured()) {
+      updateSyncPill();
+      return;
+    }
+    if (!navigator.onLine) {
+      state.syncError = "";
+      updateSyncPill();
+      if (!silent) showToast("Offline — queued for sync");
+      return;
+    }
+    if (state.syncInFlight) return;
+    state.syncInFlight = true;
+    state.syncLastPullAttempt = Date.now();
+    state.syncError = "";
+    updateSyncPill();
+
+    try {
+      const remote = await fetchGistData(state.sync);
+      let shouldPush = Boolean(state.sync.dirty || forcePush || !remote);
+
+      if (remote) {
+        const remoteSnap = canonicalSnapshot(remote.visited, remote.bookings, remote.expenses, remote.tombstones);
+        const mergedVisited = mergeVisited(state.visited, remote.visited);
+        const mergedB = mergeCollection(
+          state.bookings,
+          remote.bookings,
+          state.tombstones.bookings,
+          remote.tombstones?.bookings,
+          "bookings"
+        );
+        const mergedE = mergeCollection(
+          state.expenses,
+          remote.expenses,
+          state.tombstones.expenses,
+          remote.tombstones?.expenses,
+          "expenses"
+        );
+        const mergedTombs = { bookings: mergedB.tombs, expenses: mergedE.tombs };
+        const mergedSnap = canonicalSnapshot(mergedVisited, mergedB.list, mergedE.list, mergedTombs);
+
+        state.visited = mergedVisited;
+        state.bookings = mergedB.list;
+        state.expenses = mergedE.list;
+        state.tombstones = mergedTombs;
+
+        saveJson(STORAGE_KEYS.visited, state.visited);
+        saveJson(STORAGE_KEYS.bookings, state.bookings);
+        saveJson(STORAGE_KEYS.expenses, state.expenses);
+        saveJson(STORAGE_KEYS.tombstones, state.tombstones);
+
+        if (mergedSnap !== remoteSnap) shouldPush = true;
+      }
+
+      if (shouldPush) {
+        await pushGistData(state.sync, buildSyncPayload());
+      }
+
+      state.sync.dirty = false;
+      state.sync.lastSyncedAt = Date.now();
+      saveJson(STORAGE_KEYS.sync, state.sync);
+
+      if (state.activeTab === "itinerary") renderItinerary();
+      if (state.activeTab === "library") renderLibrary();
+      if (state.activeTab === "expenses") renderExpenses();
+      if (!silent) showToast("Synced with Secret Gist ✓");
+    } catch (err) {
+      state.syncError = err?.message || "Sync failed.";
+      if (!silent) showToast(state.syncError);
+    } finally {
+      state.syncInFlight = false;
+      updateSyncPill();
+    }
+  }
+  function markDirtyAndScheduleSync() {
+    if (!isSyncConfigured()) return;
+    state.sync.dirty = true;
+    saveJson(STORAGE_KEYS.sync, state.sync);
+    updateSyncPill();
+    clearTimeout(markDirtyAndScheduleSync._t);
+    markDirtyAndScheduleSync._t = setTimeout(() => {
+      syncWithGist({ silent: true });
+    }, 900);
+  }
+  function maybeBackgroundPull() {
+    if (!isSyncConfigured() || !navigator.onLine || state.syncInFlight) return;
+    const elapsed = Date.now() - state.syncLastPullAttempt;
+    if (state.sync.dirty || elapsed > 20000) {
+      syncWithGist({ silent: true });
+    }
+  }
+  function buildSpouseSetupLink() {
+    const base = `${location.origin}${location.pathname}`;
+    return `${base}#sync&gist=${encodeURIComponent(state.sync.gistId)}&token=${encodeURIComponent(state.sync.token)}&file=${encodeURIComponent(state.sync.filename || "macau-trip-sync.json")}`;
+  }
+  function openSyncModal() {
+    const connected = isSyncConfigured();
+    const visitedCount = Object.keys(state.visited || {}).filter((k) => isStopVisited(k)).length;
+    const statusLabel = !connected
+      ? "Not Connected"
+      : state.syncError
+      ? "Sync Error"
+      : state.sync.dirty
+      ? "Pending Upload"
+      : "Connected";
+    const statusCls = !connected ? "to_book" : state.syncError ? "to_book" : "confirmed";
+
+    document.getElementById("modal-title").textContent = "Family Sync · Secret Gist";
+    document.getElementById("modal-body").innerHTML = `
+      <div class="sync-status-card">
+        <div class="sync-st-row">
+          <span class="sync-st-title">${statusLabel}</span>
+          <span class="status-pill ${statusCls}">${connected ? (state.syncInFlight ? "Syncing…" : "Gist Active") : "Local Only"}</span>
+        </div>
+        <div class="sync-st-meta">
+          Last synced: <strong>${formatTimeAgo(state.sync.lastSyncedAt)}</strong><br>
+          Syncing: ${state.expenses.length} expenses · ${state.bookings.length} bookings (incl. QR) · ${visitedCount} visited
+        </div>
+        ${state.syncError ? `<div class="sync-st-err">${esc(state.syncError)}</div>` : ""}
+      </div>
+
+      <form id="sync-form" class="form-grid">
+        <div class="form-group full">
+          <label for="sync-token">GitHub Token (Classic PAT · gist scope)</label>
+          <input id="sync-token" name="token" type="password" required value="${esc(state.sync.token)}" placeholder="ghp_xxxxxxxxxxxx" autocomplete="off">
+        </div>
+        <div class="form-group full">
+          <label for="sync-gist">Secret Gist ID (leave blank to auto-create)</label>
+          <input id="sync-gist" name="gistId" value="${esc(state.sync.gistId)}" placeholder="Auto-created on first save">
+        </div>
+        <div class="form-group full">
+          <label for="sync-file">Filename</label>
+          <input id="sync-file" name="filename" value="${esc(state.sync.filename || "macau-trip-sync.json")}">
+        </div>
+        <div class="form-group full" style="display:flex;flex-direction:column;gap:7px;margin-top:2px;">
+          <button type="submit" class="btn btn-primary" style="width:100%">${connected ? "Save &amp; Sync Now" : "Connect / Create Secret Gist"}</button>
+          ${connected ? `<button type="button" id="btn-copy-spouse-link" class="btn btn-pine" style="width:100%">${ICONS.copy} Copy Spouse Setup Link</button>` : ""}
+          ${connected ? `<button type="button" id="btn-sync-disconnect" class="btn btn-danger-outline" style="width:100%">Disconnect (Keep Local Data)</button>` : ""}
+        </div>
+      </form>
+
+      ${connected ? `<div class="sync-warn"><strong>Private Link Notice:</strong> The Spouse Setup Link contains your <code>gist</code> token so your spouse can connect in one tap. Share it only directly with your spouse (e.g. WhatsApp).</div>` : ""}
+
+      <details class="sync-help">
+        <summary>How to get a GitHub Token (1-min setup)</summary>
+        <ol>
+          <li>Open GitHub → <strong>Settings → Developer settings → Personal access tokens → Tokens (classic)</strong>.</li>
+          <li>Tap <strong>Generate new token (classic)</strong>.</li>
+          <li>Set expiration (e.g. 30 days), tick <strong>only <code>gist</code></strong>, then copy the token.</li>
+          <li>Paste it above, leave <strong>Secret Gist ID</strong> blank, and tap <strong>Connect / Create Secret Gist</strong>.</li>
+        </ol>
+      </details>
+    `;
+
+    document.getElementById("modal-backdrop").classList.add("open");
+
+    document.getElementById("sync-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const token = fd.get("token").trim();
+      let gistId = fd.get("gistId").trim();
+      const filename = fd.get("filename").trim() || "macau-trip-sync.json";
+      if (!token) return;
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.textContent = gistId ? "Syncing…" : "Creating Secret Gist…";
+
+      try {
+        if (!gistId) {
+          gistId = await createSecretGist(token, filename);
+          showToast("Created private Secret Gist ✓");
+        }
+        state.sync = {
+          token,
+          gistId,
+          filename,
+          lastSyncedAt: state.sync.lastSyncedAt || 0,
+          dirty: true
+        };
+        state.syncError = "";
+        saveJson(STORAGE_KEYS.sync, state.sync);
+        await syncWithGist({ silent: false, forcePush: !fd.get("gistId").trim() });
+        openSyncModal();
+      } catch (err) {
+        state.syncError = err?.message || "Failed to connect.";
+        updateSyncPill();
+        openSyncModal();
+        showToast(state.syncError);
+      }
+    });
+
+    const copyBtn = document.getElementById("btn-copy-spouse-link");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", () => {
+        copyText(buildSpouseSetupLink(), "Spouse Setup Link");
+      });
+    }
+
+    const discBtn = document.getElementById("btn-sync-disconnect");
+    if (discBtn) {
+      discBtn.addEventListener("click", () => {
+        state.sync = { token: "", gistId: "", filename: "macau-trip-sync.json", lastSyncedAt: 0, dirty: false };
+        state.syncError = "";
+        saveJson(STORAGE_KEYS.sync, state.sync);
+        updateSyncPill();
+        closeModal();
+        showToast("Sync disconnected (local data kept)");
+      });
+    }
+  }
+  function openSyncInviteModal(invite) {
+    const tail = invite.gistId.slice(-6);
+    document.getElementById("modal-title").textContent = "Connect Family Sync?";
+    document.getElementById("modal-body").innerHTML = `
+      <div class="sync-status-card">
+        <div class="sync-st-title">Shared Secret Gist Invite</div>
+        <div class="sync-st-meta">
+          Gist: <code>…${esc(tail)}</code><br>
+          File: <code>${esc(invite.filename)}</code><br>
+          Syncs Expenses, Bookings (incl. QR) &amp; Visited stops.
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" id="btn-accept-invite" class="btn btn-primary" style="width:100%">Connect &amp; Sync Now</button>
+        <button type="button" id="btn-cancel-invite" class="btn btn-outline" style="width:100%">Cancel</button>
+      </div>
+    `;
+    document.getElementById("modal-backdrop").classList.add("open");
+
+    document.getElementById("btn-accept-invite").addEventListener("click", async () => {
+      state.sync = {
+        token: invite.token,
+        gistId: invite.gistId,
+        filename: invite.filename || "macau-trip-sync.json",
+        lastSyncedAt: 0,
+        dirty: false
+      };
+      state.syncError = "";
+      saveJson(STORAGE_KEYS.sync, state.sync);
+      closeModal();
+      await syncWithGist({ silent: false });
+    });
+    document.getElementById("btn-cancel-invite").addEventListener("click", () => {
+      state.pendingSyncInvite = null;
+      closeModal();
+    });
+  }
+
   /* -------------------- Event Wiring -------------------- */
   function bindEvents() {
+    // Sync modal trigger
+    document.getElementById("btn-sync-open").addEventListener("click", openSyncModal);
+
     // Bottom nav
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -1292,9 +1797,11 @@
         currency: fd.get("currency"),
         category: fd.get("category"),
         day: fd.get("day"),
-        prebooked: false
+        prebooked: false,
+        updatedAt: Date.now()
       });
       saveJson(STORAGE_KEYS.expenses, state.expenses);
+      markDirtyAndScheduleSync();
       e.target.reset();
       renderExpenses();
       showToast("Expense added! ✓");
@@ -1378,10 +1885,18 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && state.currentCoords) {
-        evaluateProximity(state.geoPrefs.autoOpen);
+      if (document.visibilityState === "visible") {
+        if (state.currentCoords) evaluateProximity(state.geoPrefs.autoOpen);
+        maybeBackgroundPull();
       }
     });
+
+    window.addEventListener("online", () => {
+      if (isSyncConfigured()) {
+        syncWithGist({ silent: true });
+      }
+    });
+    window.addEventListener("offline", updateSyncPill);
 
     // Register Service Worker for offline use
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
@@ -1392,6 +1907,7 @@
   /* -------------------- Init -------------------- */
   parseInitialRoute();
   renderHeader();
+  updateSyncPill();
   populatePlaceSelects();
   bindEvents();
 
@@ -1404,5 +1920,13 @@
 
   if (!autoJumpOnStart) {
     switchTab(state.activeTab, false);
+  }
+
+  if (state.pendingSyncInvite) {
+    openSyncInviteModal(state.pendingSyncInvite);
+  } else if (state.openSyncOnLoad) {
+    openSyncModal();
+  } else if (isSyncConfigured()) {
+    syncWithGist({ silent: true });
   }
 })();
