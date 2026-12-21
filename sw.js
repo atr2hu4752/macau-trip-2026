@@ -1,17 +1,20 @@
-const CACHE_NAME = "macau-trip-pwa-v12";
+const CACHE_NAME = "macau-trip-pwa-v13";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./trip-data.js",
-  "./app.js",
+  "./styles.css?v=13",
+  "./trip-data.js?v=13",
+  "./app.js?v=13",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: "no-cache" }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -30,7 +33,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();

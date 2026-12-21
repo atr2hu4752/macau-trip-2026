@@ -722,7 +722,12 @@
     if (!sched) return "";
     const isOut = dir === "O";
     const ttTitle = isOut ? (sched.outboundTitle || "Morning Departures") : (sched.inboundTitle || "Departures from Airport (After 16:00)");
-    const times = isOut ? sched.outboundTimes : sched.inboundTimes;
+    const fallbackTimes = isOut
+      ? ["05:30", "06:25", "06:55", "07:25", "07:55", "08:25", "08:55", "09:25", "09:55", "10:30", "11:10", "11:50"]
+      : ["16:15", "16:55", "17:35", "18:05", "18:35", "19:05", "19:45", "20:25", "21:05", "21:45", "22:25", "23:05", "00:00"];
+    const times = isOut
+      ? (Array.isArray(sched.outboundTimes) && sched.outboundTimes.length ? sched.outboundTimes : fallbackTimes)
+      : (Array.isArray(sched.inboundTimes) && sched.inboundTimes.length ? sched.inboundTimes : fallbackTimes);
     const noteEn = isOut ? sched.outboundNoteEn : sched.inboundNoteEn;
     const noteZh = isOut ? sched.outboundNoteZh : sched.inboundNoteZh;
     const stopControl = isOut
