@@ -66,24 +66,14 @@ window.TRIP_DATA = {
         { seq: 12, nameEn: "Tsing Sha Hwy BBI", nameZh: "青沙公路轉車站" },
         { seq: 13, nameEn: "Lantau Link BBI", nameZh: "青嶼幹線轉車站" }
       ],
-      outboundRows: [
-        { window: "05:30", freq: "First bus (頭班車)", times: "05:30" },
-        { window: "06:25 – 09:55", freq: "Every 30 min", times: "06:25, 06:55, 07:25, 07:55, 08:25, 08:55, 09:25, 09:55" },
-        { window: "10:30 – 14:30", freq: "Every 40 min", times: "10:30, 11:10, 11:50, 12:30, 13:10, 13:50, 14:30" },
-        { window: "14:30 – 23:30", freq: "Every 60 min", times: "15:30, 16:30 … 23:30 (last bus)" }
-      ],
-      outboundNoteEn: "Sat / Sun / PH departures from Royal Ascot terminus (Dec 26 is Sat / Boxing Day). Add ~5–15 min for Sha Tin / Mei Lam stops.",
-      outboundNoteZh: "星期六、日及公眾假期由駿景園總站開出；沙田／美林一帶請加約 5–15 分鐘。",
-      inboundRows: [
-        { window: "05:35 – 06:15", freq: "Every 40 min", times: "HZMB est. ~05:42, ~06:22" },
-        { window: "06:15 – 16:15", freq: "Every 60 min", times: "HZMB est. :22 past each hour" },
-        { window: "16:15 – 17:35", freq: "Every 40 min", times: "HZMB est. 16:22, 17:02, 17:42" },
-        { window: "17:35 – 21:05", freq: "Every 30 min", times: "HZMB est. 17:42, 18:12, 18:42, 19:12, 19:42, 20:12, 20:42, 21:12" },
-        { window: "21:05 – 23:05", freq: "Every 40 min", times: "HZMB est. 21:52, 22:32, 23:12" },
-        { window: "00:00", freq: "Last bus (尾班車)", times: "HZMB est. ~00:07" }
-      ],
-      inboundNoteEn: "Est. HZMB HK Port arrivals (~6–8 min after Airport GTC; Dec 28 is Mon weekday). Tap ↻ ETA for exact live times once across the bridge.",
-      inboundNoteZh: "估算港珠澳大橋香港口岸到站時間（機場開出後約 6–8 分鐘；12/28 為週一）。過橋後按「↻ ETA」查閱實時到站。"
+      outboundTitle: "Morning Departures from Royal Ascot · 上午班次（駿景園開出）",
+      outboundTimes: ["05:30", "06:25", "06:55", "07:25", "07:55", "08:25", "08:55", "09:25", "09:55", "10:30", "11:10", "11:50"],
+      outboundNoteEn: "Sat / Sun / PH morning departures from Royal Ascot (Dec 26). Add ~5–15 min for Sha Tin / Mei Lam stops.",
+      outboundNoteZh: "星期六、日及公眾假期上午由駿景園開出（12/26）；沙田／美林一帶請加約 5–15 分鐘。",
+      inboundTitle: "Departures from Airport (After 16:00) · 16:00 後機場開出班次",
+      inboundTimes: ["16:15", "16:55", "17:35", "18:05", "18:35", "19:05", "19:45", "20:25", "21:05", "21:45", "22:25", "23:05", "00:00"],
+      inboundNoteEn: "Mon–Fri departures from Airport GTC (Dec 28 is Mon; reaches HZMB HK Port ~6–8 min later). Tap ↻ ETA for live arrivals.",
+      inboundNoteZh: "星期一至五由機場（地面運輸中心）開出（12/28 為週一；約 6–8 分鐘後抵達港珠澳大橋香港口岸）。"
     }
   },
 

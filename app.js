@@ -721,7 +721,8 @@
     const sched = DATA.meta.a46Schedule;
     if (!sched) return "";
     const isOut = dir === "O";
-    const rows = isOut ? sched.outboundRows : sched.inboundRows;
+    const ttTitle = isOut ? (sched.outboundTitle || "Morning Departures") : (sched.inboundTitle || "Departures from Airport (After 16:00)");
+    const times = isOut ? sched.outboundTimes : sched.inboundTimes;
     const noteEn = isOut ? sched.outboundNoteEn : sched.inboundNoteEn;
     const noteZh = isOut ? sched.outboundNoteZh : sched.inboundNoteZh;
     const stopControl = isOut
@@ -747,13 +748,9 @@
         ${stopControl}
         <div class="a46-eta-row" id="a46-eta-${dir}">${buildA46EtaStripHtml(dir)}</div>
         <details class="a46-tt" open>
-          <summary><span>Timetable &amp; Expected Arrivals · 時間表</span><span>▾</span></summary>
-          <div class="a46-tt-list">
-            ${(rows || [])
-              .map(
-                (r) => `<div class="a46-tt-row"><span class="a46-tt-win">${esc(r.window)}</span><span class="a46-tt-val"><strong>${esc(r.freq)}</strong> — ${esc(r.times)}</span></div>`
-              )
-              .join("")}
+          <summary><span>${esc(ttTitle)}</span><span>▾</span></summary>
+          <div class="a46-times-grid">
+            ${(times || []).map((tm) => `<span class="a46-time-chip">${esc(tm)}</span>`).join("")}
           </div>
           <div class="a46-tt-note">${esc(noteEn)}<br>${esc(noteZh)}</div>
         </details>
