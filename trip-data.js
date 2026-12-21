@@ -43,8 +43,67 @@ window.TRIP_DATA = {
     emergency: {
       policeFireAmbulance: "999 / 110 / 112",
       tourismHotline: "+853 2833 3000"
+    },
+    a46Schedule: {
+      route: "A46",
+      operatorEn: "Long Win Bus (LWB)",
+      operatorZh: "龍運巴士",
+      fareAdult: "HK$23.4",
+      fareChild: "HK$11.7",
+      durationEst: "~50–65 min",
+      outboundStops: [
+        { seq: 1, nameEn: "Royal Ascot Terminus", nameZh: "駿景園總站" },
+        { seq: 2, nameEn: "Jubilee Garden", nameZh: "銀禧花園" },
+        { seq: 3, nameEn: "Fo Tan Station", nameZh: "火炭站" },
+        { seq: 4, nameEn: "Wo Che Estate", nameZh: "禾輋邨" },
+        { seq: 5, nameEn: "Lek Yuen Estate", nameZh: "瀝源邨" },
+        { seq: 6, nameEn: "Sha Tin Central", nameZh: "沙田市中心總站" },
+        { seq: 7, nameEn: "Royal Park Hotel / Hilton Plaza", nameZh: "帝都酒店／希爾頓中心" },
+        { seq: 8, nameEn: "Tung Lo Wan Village", nameZh: "銅鑼灣村" },
+        { seq: 9, nameEn: "Mei Tao House, Mei Lam Estate", nameZh: "美林邨美桃樓" },
+        { seq: 10, nameEn: "Mei Fai Street", nameZh: "美輝街" },
+        { seq: 11, nameEn: "Mei Lam Bus Terminus", nameZh: "美林總站" },
+        { seq: 12, nameEn: "Tsing Sha Hwy BBI", nameZh: "青沙公路轉車站" },
+        { seq: 13, nameEn: "Lantau Link BBI", nameZh: "青嶼幹線轉車站" }
+      ],
+      outboundRows: [
+        { window: "05:30", freq: "First bus (頭班車)", times: "05:30" },
+        { window: "06:25 – 09:55", freq: "Every 30 min", times: "06:25, 06:55, 07:25, 07:55, 08:25, 08:55, 09:25, 09:55" },
+        { window: "10:30 – 14:30", freq: "Every 40 min", times: "10:30, 11:10, 11:50, 12:30, 13:10, 13:50, 14:30" },
+        { window: "14:30 – 23:30", freq: "Every 60 min", times: "15:30, 16:30 … 23:30 (last bus)" }
+      ],
+      outboundNoteEn: "Sat / Sun / PH departures from Royal Ascot terminus (Dec 26 is Sat / Boxing Day). Add ~5–15 min for Sha Tin / Mei Lam stops.",
+      outboundNoteZh: "星期六、日及公眾假期由駿景園總站開出；沙田／美林一帶請加約 5–15 分鐘。",
+      inboundRows: [
+        { window: "05:35 – 06:15", freq: "Every 40 min", times: "HZMB est. ~05:42, ~06:22" },
+        { window: "06:15 – 16:15", freq: "Every 60 min", times: "HZMB est. :22 past each hour" },
+        { window: "16:15 – 17:35", freq: "Every 40 min", times: "HZMB est. 16:22, 17:02, 17:42" },
+        { window: "17:35 – 21:05", freq: "Every 30 min", times: "HZMB est. 17:42, 18:12, 18:42, 19:12, 19:42, 20:12, 20:42, 21:12" },
+        { window: "21:05 – 23:05", freq: "Every 40 min", times: "HZMB est. 21:52, 22:32, 23:12" },
+        { window: "00:00", freq: "Last bus (尾班車)", times: "HZMB est. ~00:07" }
+      ],
+      inboundNoteEn: "Est. HZMB HK Port arrivals (~6–8 min after Airport GTC; Dec 28 is Mon weekday). Tap ↻ ETA for exact live times once across the bridge.",
+      inboundNoteZh: "估算港珠澳大橋香港口岸到站時間（機場開出後約 6–8 分鐘；12/28 為週一）。過橋後按「↻ ETA」查閱實時到站。"
     }
   },
+
+  /* -------------------- TRANSIT HUBS (ROUTING ONLY, NOT SHOWN IN PLACES TAB) -------------------- */
+  transitPoints: [
+    {
+      id: "hzmb-hk-port",
+      nameEn: "HZMB Hong Kong Port",
+      nameZh: "港珠澳大橋香港口岸",
+      lat: 22.3164,
+      lng: 113.9506
+    },
+    {
+      id: "hzmb-macau-port",
+      nameEn: "HZMB Macau Port",
+      nameZh: "港珠澳大橋澳門邊檢大樓",
+      lat: 22.2039,
+      lng: 113.5754
+    }
+  ],
 
   /* -------------------- ALL PLACES (SINGLE DIRECTORY) -------------------- */
   /* Categories: "hotel" | "site" | "food" | "event" */
@@ -507,6 +566,26 @@ window.TRIP_DATA = {
       ],
       stops: [
         {
+          id: "d1-hzmb",
+          placeId: "hzmb-hk-port",
+          order: "HK",
+          kind: "transit",
+          timeHint: "Morning · A46",
+          titleOverrideEn: "Home → HZMB Hong Kong Port",
+          titleOverrideZh: "出發：家 → 港珠澳大橋香港口岸",
+          a46Widget: "O",
+          badges: [
+            { type: "tip", labelEn: "Bus A46 · HK$23.4", labelZh: "龍運 A46 · HK$23.4" },
+            { type: "hours", labelEn: "~50–65 min", labelZh: "約 50–65 分鐘" }
+          ],
+          transportOptions: [
+            { mode: "bus", textEn: "LWB Bus A46 → HZMB HK Port", textZh: "龍運 A46 往港珠澳大橋香港口岸", useCurrentOrigin: true },
+            { mode: "coach", textEn: "Then HZMB Golden Bus → Macau Port (~40 min)", textZh: "過關後乘金巴往澳門口岸（約 40 分鐘）", fromPlaceId: "hzmb-hk-port", toPlaceId: "hzmb-macau-port" }
+          ],
+          notesEn: "Pick your boarding stop below to check live A46 arrival times. After HK immigration, take the Golden Bus (~40 min, HK$65 adult / HK$33 child) across the bridge to Macau Port.",
+          notesZh: "於下方選擇上車站查看 A46 實時到站時間；於香港口岸過關後乘金巴（約 40 分鐘）往澳門口岸。"
+        },
+        {
           id: "d1-hotel",
           placeId: "artyzen-grand-lapa",
           fromOrigin: "hzmbPort",
@@ -587,8 +666,25 @@ window.TRIP_DATA = {
             { mode: "bus", textEn: "Bus toward Oriental Pearl / 北區", textZh: "乘巴士往東方明珠／北區方向" },
             { mode: "walk", textEn: "Walk ~21 min (1.8 km)", textZh: "步行約 21 分鐘（較遠）" }
           ],
-          notesEn: "Dec 26: 19:30–19:45 炫彩K-POP秀 • 20:30–20:45 幻影炫光雜技秀.\nBack to hotel: Taxi ~5 min (3.8 km).",
-          notesZh: "2026-12-26：19:30–19:45 炫彩K-POP秀 / 20:30–20:45 幻影炫光雜技秀。\n回酒店：乘的士約 5 分鐘。"
+          notesEn: "Dec 26: 19:30–19:45 炫彩K-POP秀 • 20:30–20:45 幻影炫光雜技秀.",
+          notesZh: "2026-12-26：19:30–19:45 炫彩K-POP秀 / 20:30–20:45 幻影炫光雜技秀。"
+        },
+        {
+          id: "d1-back-hotel",
+          placeId: "artyzen-grand-lapa",
+          fromPlaceId: "oriental-coast",
+          order: "H",
+          kind: "hotel",
+          timeHint: "After ~20:50",
+          titleOverrideEn: "Back to Hotel · Artyzen Grand Lapa",
+          titleOverrideZh: "返回酒店 · 澳門雅辰酒店",
+          badges: [{ type: "tip", labelEn: "End of Day 1", labelZh: "返酒店休息" }],
+          transportOptions: [
+            { mode: "taxi", textEn: "Taxi ~5–8 min from Oriental Coast (3.8 km)", textZh: "由東方海岸乘的士返酒店約 5–8 分鐘" },
+            { mode: "bus", textEn: "Bus 102X / 10B / 2A toward Sands / Hotel", textZh: "巴士 102X / 10B / 2A 往金沙／酒店方向" }
+          ],
+          notesEn: "Quick ride back to Artyzen Grand Lapa after the Oriental Coast light shows.",
+          notesZh: "睇完東方海岸光影表演後返雅辰酒店休息。"
         }
       ]
     },
@@ -761,6 +857,24 @@ window.TRIP_DATA = {
           ],
           notesEn: "Optional evening singing show after Science Center. Return to Artyzen Grand Lapa via Bus 32 direct!",
           notesZh: "科學館後晚間選擇。回雅辰酒店乘巴士 32 號直達！"
+        },
+        {
+          id: "d2-back-hotel",
+          placeId: "artyzen-grand-lapa",
+          fromPlaceId: "nam-van-lake",
+          order: "H",
+          kind: "hotel",
+          timeHint: "Evening",
+          titleOverrideEn: "Back to Hotel · Artyzen Grand Lapa",
+          titleOverrideZh: "返回酒店 · 澳門雅辰酒店",
+          badges: [{ type: "tip", labelEn: "Bus 32 Direct", labelZh: "巴士 32 直達" }],
+          transportOptions: [
+            { mode: "bus", textEn: "Bus 32 direct from Nam Van Lake (~10 min)", textZh: "南灣湖乘巴士 32 號直達酒店" },
+            { mode: "taxi", textEn: "Taxi ~6–8 min from Nam Van Lake", textZh: "南灣湖乘的士返酒店約 6–8 分鐘" },
+            { mode: "walk", textEn: "Or from Science Center: Walk ~10 min", textZh: "如直接由科學館離開：步行約 10 分鐘", fromPlaceId: "macao-science-center" }
+          ],
+          notesEn: "Bus 32 runs directly from Nam Van Lake back to Artyzen Grand Lapa. If heading straight back from Macao Science Center, it’s an easy ~10 min flat walk.",
+          notesZh: "南灣湖乘 32 號巴士直達雅辰酒店；如直接由科學館返酒店，沿平路步行約 10 分鐘即達。"
         }
       ]
     },
@@ -833,6 +947,61 @@ window.TRIP_DATA = {
           ],
           notesEn: "Kids love the racing simulators! Afterwards walk ~5–8 min to Artyzen Grand Lapa to pick up bags, then head to HZMB Port.",
           notesZh: "小朋友大愛賽車模擬器！完場後步行約 5–8 分鐘返酒店取行李，再去港珠澳大橋口岸返港。"
+        },
+        {
+          id: "d3-back-hotel",
+          placeId: "artyzen-grand-lapa",
+          fromPlaceId: "grand-prix-museum",
+          order: "H",
+          kind: "hotel",
+          timeHint: "Pick Up Bags",
+          titleOverrideEn: "Back to Hotel · Pick Up Luggage",
+          titleOverrideZh: "返回澳門雅辰酒店取行李",
+          badges: [{ type: "tip", labelEn: "Collect Bags", labelZh: "取回行李" }],
+          transportOptions: [
+            { mode: "walk", textEn: "Walk ~5–8 min from Grand Prix Museum (500 m)", textZh: "由大賽車博物館步行約 5–8 分鐘返酒店" },
+            { mode: "taxi", textEn: "Taxi ~3 min", textZh: "的士約 3 分鐘" }
+          ],
+          notesEn: "Collect stored bags at Artyzen Grand Lapa concierge and do a quick passport/toy check before heading to HZMB Port.",
+          notesZh: "於雅辰酒店禮賓部取回寄存行李，出發往口岸前檢查證件及小朋友隨身物品。"
+        },
+        {
+          id: "d3-hzmb-macau",
+          placeId: "hzmb-macau-port",
+          fromPlaceId: "artyzen-grand-lapa",
+          order: "MO",
+          kind: "transit",
+          timeHint: "To HZMB Port",
+          titleOverrideEn: "Hotel → HZMB Macau Port & Golden Bus",
+          titleOverrideZh: "酒店 → 港珠澳大橋澳門口岸及金巴",
+          badges: [{ type: "tip", labelEn: "Golden Bus ~40m", labelZh: "金巴約 40 分鐘" }],
+          transportOptions: [
+            { mode: "taxi", textEn: "Taxi ~10 min from hotel (5.5 km)", textZh: "酒店乘的士約 10 分鐘往澳門口岸" },
+            { mode: "bus", textEn: "Bus 102X / 101X from Sands Macao → HZMB Port", textZh: "酒店對面金沙乘 102X / 101X 往口岸" },
+            { mode: "coach", textEn: "HZMB Golden Bus → HK Port (~40 min)", textZh: "過關後乘金巴往香港口岸（約 40 分鐘）", fromPlaceId: "hzmb-macau-port", toPlaceId: "hzmb-hk-port" }
+          ],
+          notesEn: "Allow ~15–20 min Macau immigration + ~40 min Golden Bus + ~15 min HK immigration before reaching the A46 bus bay at HZMB Hong Kong Port.",
+          notesZh: "預留約 15–20 分鐘澳門過關 + 40 分鐘金巴車程 + 15 分鐘香港過關，然後於香港口岸乘 A46 回家。"
+        },
+        {
+          id: "d3-a46-home",
+          placeId: "hzmb-hk-port",
+          noRoute: true,
+          order: "HK",
+          kind: "transit",
+          timeHint: "Bus A46 Home",
+          titleOverrideEn: "HZMB HK Port → Home (Bus A46)",
+          titleOverrideZh: "港珠澳大橋香港口岸 → 回家（龍運 A46）",
+          a46Widget: "I",
+          badges: [
+            { type: "tip", labelEn: "Bus A46 · HK$23.4", labelZh: "龍運 A46 · HK$23.4" },
+            { type: "showtime", labelEn: "Live ETA", labelZh: "實時到站" }
+          ],
+          transportOptions: [
+            { mode: "bus", textEn: "LWB Bus A46 (HZMB HK Port → Sha Tin / Fo Tan)", textZh: "龍運 A46（港珠澳大橋香港口岸 → 沙田／火炭）" }
+          ],
+          notesEn: "Board A46 at HZMB Hong Kong Port Public Transport Interchange (towards Fo Tan Royal Ascot). Tap ↻ ETA below once across the bridge for exact arrival times.",
+          notesZh: "於港珠澳大橋香港口岸公共運輸交匯處乘龍運 A46（往火炭駿景園）。過橋後按下方「↻ ETA」查閱準確班次。"
         }
       ]
     }

@@ -171,7 +171,22 @@
     markDirtyAndScheduleSync();
   }
 
-  const placeMap = new Map(DATA.places.map((p) => [p.id, p]));
+  const placeMap = new Map([...(DATA.places || []), ...(DATA.transitPoints || [])].map((p) => [p.id, p]));
+  const placesOnlySet = new Set((DATA.places || []).map((p) => p.id));
+
+  const A46_KEYS = {
+    homeSeq: "macau_trip_a46_home_seq_v1",
+    hzmbSeq: "macau_trip_a46_hzmb_seq_v1"
+  };
+  const a46State = {
+    homeSeq: Math.max(1, Number(loadJson(A46_KEYS.homeSeq, 1)) || 1),
+    hzmbSeq: Math.max(1, Number(loadJson(A46_KEYS.hzmbSeq, 2)) || 2),
+    lastFetchAt: 0,
+    etaCache: null, // raw array from route-eta/A46/1
+    error: "",
+    loading: false,
+    fetchedAt: 0
+  };
 
   /* -------------------- Helpers -------------------- */
   function loadJson(key, fallback) {
@@ -300,17 +315,26 @@
     }
     return `https://uri.amap.com/marker?position=${gcj.lng},${gcj.lat}&name=${encodeURIComponent(label)}&src=macau-trip&callnative=1`;
   }
-  function buildAmapRouteUrl(fromPoint, toPoint, mode) {
+  function buildAmapRouteUrl(fromPoint, toPoint, mode, useCurrentOrigin = false) {
     if (!toPoint) return "#";
-    if (!fromPoint) return buildAmapPlaceUrl(toPoint);
+    if (!fromPoint && !useCurrentOrigin) return buildAmapPlaceUrl(toPoint);
     const toGcj = wgs84ToGcj02(toPoint.lat, toPoint.lng);
     const toLabel = toPoint.nameZh || toPoint.nameEn;
-    const fromGcj = wgs84ToGcj02(fromPoint.lat, fromPoint.lng);
-    const fromLabel = fromPoint.nameZh || fromPoint.nameEn;
     let amapMode = "car";
     let t = 0;
     if (mode === "walk" || mode === "cable") { amapMode = "walk"; t = 2; }
     else if (mode === "bus" || mode === "coach") { amapMode = "bus"; t = 1; }
+    if (!fromPoint && useCurrentOrigin) {
+      if (IS_IOS) {
+        return `iosamap://path?sourceApplication=MacauTrip&dlat=${toGcj.lat}&dlon=${toGcj.lng}&dname=${encodeURIComponent(toLabel)}&dev=0&t=${t}`;
+      }
+      if (IS_ANDROID) {
+        return `amapuri://route/plan/?sourceApplication=MacauTrip&dlat=${toGcj.lat}&dlon=${toGcj.lng}&dname=${encodeURIComponent(toLabel)}&dev=0&t=${t}`;
+      }
+      return `https://uri.amap.com/navigation?to=${toGcj.lng},${toGcj.lat},${encodeURIComponent(toLabel)}&mode=${amapMode}&policy=0&src=macau-trip&callnative=1`;
+    }
+    const fromGcj = wgs84ToGcj02(fromPoint.lat, fromPoint.lng);
+    const fromLabel = fromPoint.nameZh || fromPoint.nameEn;
     if (IS_IOS) {
       return `iosamap://path?sourceApplication=MacauTrip&slat=${fromGcj.lat}&slon=${fromGcj.lng}&sname=${encodeURIComponent(fromLabel)}&dlat=${toGcj.lat}&dlon=${toGcj.lng}&dname=${encodeURIComponent(toLabel)}&dev=0&t=${t}`;
     }
@@ -398,6 +422,9 @@
     const validTabs = new Set(["itinerary", "places", "library", "expenses"]);
     if (validTabs.has(hashTab)) {
       state.activeTab = hashTab;
+    }
+    if (hashParams.day && /^day[123]$/.test(hashParams.day)) {
+      state.activeDay = hashParams.day;
     }
 
     if (simFromUrl && placeMap.has(simFromUrl)) {
@@ -652,6 +679,151 @@
     }, 60);
   }
 
+  /* -------------------- LWB Bus A46 Schedule & Live ETA -------------------- */
+  function buildA46EtaStripHtml(dir) {
+    if (a46State.loading) {
+      return `<span class="a46-eta-muted">Loading live A46 arrival times…</span>`;
+    }
+    if (a46State.error) {
+      return `<span class="a46-eta-muted">${esc(a46State.error)} — showing offline timetable below.</span>`;
+    }
+    if (!a46State.etaCache) {
+      return `<span class="a46-eta-muted">${navigator.onLine ? "Tap <strong>↻ ETA</strong> for live arrival times (HK Gov API)." : "Offline — showing reference timetable below."}</span>`;
+    }
+    const targetSeq = dir === "O" ? a46State.homeSeq : a46State.hzmbSeq;
+    const rows = a46State.etaCache
+      .filter((r) => r.dir === dir && Number(r.seq) === Number(targetSeq) && r.eta)
+      .sort((a, b) => Number(a.eta_seq) - Number(b.eta_seq))
+      .slice(0, 3);
+    if (!rows.length) {
+      return `<span class="a46-eta-muted">No upcoming departures right now — check timetable below.</span>`;
+    }
+    const nowMs = Date.now();
+    const pills = rows
+      .map((r) => {
+        const dt = new Date(r.eta);
+        const hh = String(dt.getHours()).padStart(2, "0");
+        const mm = String(dt.getMinutes()).padStart(2, "0");
+        const diffMin = Math.round((dt.getTime() - nowMs) / 60000);
+        const rel = diffMin <= 0 ? "Now" : `${diffMin}m`;
+        const isSched = /scheduled|原定/i.test(`${r.rmk_en || ""} ${r.rmk_tc || ""}`);
+        return `<span class="a46-eta-pill${isSched ? " sched" : ""}">${hh}:${mm} (${rel})${isSched ? " · sch" : ""}</span>`;
+      })
+      .join("");
+    const ageTime = a46State.fetchedAt ? new Date(a46State.fetchedAt) : null;
+    const ageStr = ageTime
+      ? `${String(ageTime.getHours()).padStart(2, "0")}:${String(ageTime.getMinutes()).padStart(2, "0")}`
+      : "";
+    return `${pills}${ageStr ? `<span class="a46-eta-muted">Updated ${ageStr}</span>` : ""}`;
+  }
+
+  function renderA46WidgetHtml(dir) {
+    const sched = DATA.meta.a46Schedule;
+    if (!sched) return "";
+    const isOut = dir === "O";
+    const rows = isOut ? sched.outboundRows : sched.inboundRows;
+    const noteEn = isOut ? sched.outboundNoteEn : sched.inboundNoteEn;
+    const noteZh = isOut ? sched.outboundNoteZh : sched.inboundNoteZh;
+    const stopControl = isOut
+      ? `<div class="a46-stop-row">
+          <label for="a46-stop-O">Board:</label>
+          <select id="a46-stop-O" class="a46-stop-select" data-action="a46-stop">
+            ${(sched.outboundStops || [])
+              .map(
+                (st) =>
+                  `<option value="${st.seq}" ${Number(st.seq) === Number(a46State.homeSeq) ? "selected" : ""}>${esc(st.nameEn)} · ${esc(st.nameZh)}</option>`
+              )
+              .join("")}
+          </select>
+        </div>`
+      : `<div class="a46-board-lbl">Board: HZMB HK Port · 港珠澳大橋香港口岸 → Sha Tin / Fo Tan</div>`;
+
+    return `
+      <div class="a46-box" data-a46-dir="${dir}">
+        <div class="a46-head">
+          <div class="a46-title">LWB A46 <span>· ${isOut ? "To HZMB HK Port" : "To Sha Tin / Fo Tan"} · ${esc(sched.fareAdult)}</span></div>
+          <button type="button" class="a46-refresh" data-action="a46-refresh" ${a46State.loading ? "disabled" : ""}>${a46State.loading ? "Loading…" : "↻ ETA"}</button>
+        </div>
+        ${stopControl}
+        <div class="a46-eta-row" id="a46-eta-${dir}">${buildA46EtaStripHtml(dir)}</div>
+        <details class="a46-tt" open>
+          <summary><span>Timetable &amp; Expected Arrivals · 時間表</span><span>▾</span></summary>
+          <div class="a46-tt-list">
+            ${(rows || [])
+              .map(
+                (r) => `<div class="a46-tt-row"><span class="a46-tt-win">${esc(r.window)}</span><span class="a46-tt-val"><strong>${esc(r.freq)}</strong> — ${esc(r.times)}</span></div>`
+              )
+              .join("")}
+          </div>
+          <div class="a46-tt-note">${esc(noteEn)}<br>${esc(noteZh)}</div>
+        </details>
+      </div>`;
+  }
+
+  function updateA46EtaDom() {
+    ["O", "I"].forEach((d) => {
+      const el = document.getElementById(`a46-eta-${d}`);
+      if (el) el.innerHTML = buildA46EtaStripHtml(d);
+    });
+    document.querySelectorAll('[data-action="a46-refresh"]').forEach((btn) => {
+      btn.disabled = a46State.loading;
+      btn.textContent = a46State.loading ? "Loading…" : "↻ ETA";
+    });
+  }
+
+  async function resolveA46HzmbInboundSeq() {
+    try {
+      const res = await fetch("https://data.etabus.gov.hk/v1/transport/kmb/route-stop/A46/inbound/1");
+      if (!res.ok) return;
+      const json = await res.json();
+      const stops = (json.data || []).slice(0, 5);
+      for (const item of stops) {
+        const sRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop/${item.stop}`);
+        if (!sRes.ok) continue;
+        const sJson = await sRes.json();
+        const name = `${sJson.data?.name_en || ""} ${sJson.data?.name_tc || ""}`;
+        if (/HZMB|HONG KONG PORT|港珠澳大橋/i.test(name)) {
+          a46State.hzmbSeq = Number(item.seq);
+          saveJson(A46_KEYS.hzmbSeq, a46State.hzmbSeq);
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function fetchA46LiveEta(force = false) {
+    if (!navigator.onLine) {
+      a46State.error = "Offline";
+      updateA46EtaDom();
+      if (force) showToast("Offline — showing A46 timetable");
+      return;
+    }
+    if (a46State.loading) return;
+    if (!force && a46State.etaCache && Date.now() - a46State.lastFetchAt < 30000) return;
+    a46State.loading = true;
+    a46State.error = "";
+    a46State.lastFetchAt = Date.now();
+    updateA46EtaDom();
+    try {
+      if (!loadJson(A46_KEYS.hzmbSeq, null)) {
+        await resolveA46HzmbInboundSeq();
+      }
+      const res = await fetch("https://data.etabus.gov.hk/v1/transport/kmb/route-eta/A46/1");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      a46State.etaCache = Array.isArray(json.data) ? json.data : [];
+      a46State.fetchedAt = Date.now();
+      a46State.error = "";
+      if (force) showToast("A46 ETA updated ✓");
+    } catch (_) {
+      a46State.error = "Live ETA unavailable";
+      if (force) showToast("Could not load live A46 ETA");
+    } finally {
+      a46State.loading = false;
+      updateA46EtaDom();
+    }
+  }
+
   /* -------------------- TAB 1: ITINERARY -------------------- */
   function renderItinerary() {
     const pillsEl = document.getElementById("day-pills");
@@ -721,10 +893,14 @@
           ? `<div class="transport-strip">
               ${s.transportOptions
                 .map((t) => {
-                  const amapUrl = buildAmapRouteUrl(fromPoint, place, t.mode);
+                  const optFrom = t.useCurrentOrigin
+                    ? null
+                    : (t.fromPlaceId ? (placeMap.get(t.fromPlaceId) || null) : fromPoint);
+                  const optTo = t.toPlaceId ? (placeMap.get(t.toPlaceId) || place) : place;
+                  const amapUrl = buildAmapRouteUrl(optFrom, optTo, t.mode, Boolean(t.useCurrentOrigin));
                   const chip = `<a class="tr-chip" href="${esc(amapUrl)}" ${linkAttrs(amapUrl)} title="Open route in Amap app (高德地圖)">${MODE_ICONS[t.mode] || ICONS.nav}<span>${esc(t.textEn)}</span><span class="tr-amap">高德 ↗</span></a>`;
-                  if (t.mode === "taxi" && place) {
-                    const uberUrl = buildUberUrl(place);
+                  if (t.mode === "taxi" && optTo) {
+                    const uberUrl = buildUberUrl(optTo);
                     return `<span class="tr-taxi-pair">${chip}<a class="tr-uber-btn" href="${esc(uberUrl)}" ${linkAttrs(uberUrl, true)} title="Open Uber app with destination set">Uber ↗</a></span>`;
                   }
                   return chip;
@@ -732,6 +908,8 @@
                 .join("")}
             </div>`
           : "";
+
+        const a46Html = s.a46Widget ? renderA46WidgetHtml(s.a46Widget) : "";
 
         const badgesHtml = (s.badges || [])
           .map((b) =>
@@ -742,9 +920,12 @@
           .join("");
 
         const amapPlaceUrl = place ? buildAmapPlaceUrl(place) : "#";
+        const hasPlaceDetails = Boolean(place && placesOnlySet.has(place.id));
+        const displayTitleEn = s.titleOverrideEn || (place ? place.nameEn : s.placeId);
+        const displayTitleZh = s.titleOverrideZh || (place ? place.nameZh : "");
 
         const isLast = idx === day.stops.length - 1;
-        const dotCls = isVisited ? "done" : s.kind === "hotel" ? "hotel" : "";
+        const dotCls = isVisited ? "done" : s.kind === "hotel" ? "hotel" : s.kind === "transit" ? "transit" : "";
 
         return `
       <div class="tl-item ${isVisited ? "done" : ""}">
@@ -755,8 +936,8 @@
         <article class="stop-card ${isVisited ? "visited" : ""} ${s.kind === "hotel" ? "hotel-card" : ""} ${isExpanded ? "expanded" : ""}" data-id="${esc(s.id)}">
           <div class="stop-head" data-action="toggle">
             <div class="stop-main">
-              <div class="stop-title-en">${esc(place ? place.nameEn : s.placeId)}</div>
-              <div class="stop-title-zh">${esc(place ? place.nameZh : "")}</div>
+              <div class="stop-title-en">${esc(displayTitleEn)}</div>
+              <div class="stop-title-zh">${esc(displayTitleZh)}</div>
               <div class="stop-meta-row">
                 ${s.timeHint ? `<span class="time-chip">${ICONS.clock} ${esc(s.timeHint)}</span>` : ""}
                 ${dist != null ? `<span class="badge dist">${esc(formatDistance(dist))}</span>` : ""}
@@ -766,18 +947,38 @@
             <button class="visit-btn ${isVisited ? "checked" : ""}" data-action="visit" type="button" aria-label="Mark visited">${isVisited ? ICONS.check : ""}</button>
           </div>
           ${transportHtml}
+          ${a46Html}
           <div class="stop-details">
             ${s.notesEn ? `<div class="stop-notes">${esc(s.notesEn)}${s.notesZh ? `<span class="zh">${esc(s.notesZh)}</span>` : ""}</div>` : ""}
             <div class="stop-actions">
-              ${place ? `<button class="btn btn-primary btn-sm" data-action="place" data-place-id="${esc(place.id)}" type="button">Details</button>` : ""}
+              ${hasPlaceDetails ? `<button class="btn btn-primary btn-sm" data-action="place" data-place-id="${esc(place.id)}" type="button">Details</button>` : ""}
               ${place ? `<a class="btn btn-outline btn-sm" href="${esc(amapPlaceUrl)}" ${linkAttrs(amapPlaceUrl)} title="Open in Amap app">${ICONS.nav} Maps</a>` : ""}
-              ${place ? `<button class="btn btn-pine btn-sm" data-action="expense" data-place-id="${esc(place.id)}" type="button">Log Expense</button>` : ""}
+              ${hasPlaceDetails ? `<button class="btn btn-pine btn-sm" data-action="expense" data-place-id="${esc(place.id)}" type="button">Log Expense</button>` : ""}
             </div>
           </div>
         </article>
       </div>`;
       })
       .join("");
+
+    listEl.querySelectorAll('[data-action="a46-refresh"]').forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fetchA46LiveEta(true);
+      });
+    });
+    listEl.querySelectorAll('[data-action="a46-stop"]').forEach((sel) => {
+      sel.addEventListener("change", (e) => {
+        e.stopPropagation();
+        a46State.homeSeq = Math.max(1, Number(e.target.value) || 1);
+        saveJson(A46_KEYS.homeSeq, a46State.homeSeq);
+        updateA46EtaDom();
+        if (!a46State.etaCache && navigator.onLine) fetchA46LiveEta(false);
+      });
+    });
+    if (day.stops.some((s) => s.a46Widget) && navigator.onLine) {
+      fetchA46LiveEta(false);
+    }
 
     listEl.querySelectorAll(".stop-card").forEach((card) => {
       const id = card.dataset.id;
