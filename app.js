@@ -178,6 +178,12 @@
     homeSeq: "macau_trip_a46_home_seq_v1",
     hzmbSeq: "macau_trip_a46_hzmb_seq_v1"
   };
+  const WEATHER_CACHE_KEY = "macau_trip_weather_cache_v1";
+  const weatherState = {
+    cache: loadJson(WEATHER_CACHE_KEY, null), // { data, fetchedAt }
+    loading: false,
+    error: ""
+  };
   const a46State = {
     homeSeq: Math.max(1, Number(loadJson(A46_KEYS.homeSeq, 1)) || 1),
     hzmbSeq: Math.max(1, Number(loadJson(A46_KEYS.hzmbSeq, 2)) || 2),
@@ -419,7 +425,7 @@
     }
 
     const simFromUrl = params.get("sim") || hashSim;
-    const validTabs = new Set(["itinerary", "places", "library", "expenses"]);
+    const validTabs = new Set(["itinerary", "places", "library", "expenses", "weather"]);
     if (validTabs.has(hashTab)) {
       state.activeTab = hashTab;
     }
@@ -631,6 +637,10 @@
     if (tab === "places") renderPlaces();
     if (tab === "library") renderLibrary();
     if (tab === "expenses") renderExpenses();
+    if (tab === "weather") {
+      renderWeather();
+      fetchWeather(false);
+    }
     maybeBackgroundPull();
   }
 
@@ -1767,6 +1777,251 @@
     showToast("CSV downloaded ✓");
   }
 
+  /* -------------------- TAB 5: WEATHER -------------------- */
+  const WX_ICONS = {
+    sun: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
+    moon: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+    partlyCloudy: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M17.66 6.34l1.41-1.41"/><path d="M16 12a4 4 0 0 0-7.5-1.9"/><path d="M17.5 19H7a4 4 0 0 1-.8-7.92A5.5 5.5 0 0 1 16.5 13h1a3 3 0 0 1 0 6z"/></svg>`,
+    cloud: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.9-8.9A6 6 0 0 1 17.5 11a3.5 3.5 0 0 1 0 8z"/></svg>`,
+    fog: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 14H7a4 4 0 0 1-.8-7.92A5.5 5.5 0 0 1 16.5 8h1a3 3 0 0 1 0 6z"/><path d="M4 18h16M7 21h10"/></svg>`,
+    rain: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H7a4 4 0 0 1-.8-7.92A5.5 5.5 0 0 1 16.5 9h1a3 3 0 0 1 0 6z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg>`,
+    storm: (sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H7a4 4 0 0 1-.8-7.92A5.5 5.5 0 0 1 16.5 9h1a3 3 0 0 1 0 6z"/><polyline points="13 15 10 19 13 19 11 23"/></svg>`
+  };
+
+  function getWmoInfo(code, isDay = 1) {
+    const c = Number(code);
+    if (c === 0) return { en: "Clear Sky", zh: "晴朗", icon: isDay ? "sun" : "moon" };
+    if (c === 1) return { en: "Mainly Clear", zh: "大致天晴", icon: isDay ? "sun" : "moon" };
+    if (c === 2) return { en: "Partly Cloudy", zh: "部分時間有陽光", icon: isDay ? "partlyCloudy" : "cloud" };
+    if (c === 3) return { en: "Overcast", zh: "多雲", icon: "cloud" };
+    if (c === 45 || c === 48) return { en: "Foggy", zh: "有霧", icon: "fog" };
+    if (c >= 51 && c <= 57) return { en: "Drizzle", zh: "微雨", icon: "rain" };
+    if (c >= 61 && c <= 67) return { en: "Rain", zh: "有雨", icon: "rain" };
+    if (c >= 80 && c <= 82) return { en: "Rain Showers", zh: "驟雨", icon: "rain" };
+    if (c >= 95) return { en: "Thunderstorm", zh: "雷暴", icon: "storm" };
+    return { en: "Cloudy", zh: "多雲", icon: "cloud" };
+  }
+
+  function formatWxDayLabel(isoDate, todayIso) {
+    if (isoDate === todayIso) return "Today · 今日";
+    const dt = new Date(`${isoDate}T12:00:00+08:00`);
+    const wkEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dt.getDay()];
+    const wkZh = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][dt.getDay()];
+    const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][dt.getMonth()];
+    return `${wkEn}, ${mo} ${dt.getDate()} · ${wkZh}`;
+  }
+
+  function renderWxDayRow(isoDate, idx, daily, scaleMin, scaleSpan, tripDayMap, todayIso) {
+    const tMin = Math.round(daily.temperature_2m_min[idx]);
+    const tMax = Math.round(daily.temperature_2m_max[idx]);
+    const rain = Number(daily.precipitation_probability_max?.[idx] ?? 0);
+    const info = getWmoInfo(daily.weather_code[idx], 1);
+    const leftPct = Math.max(0, Math.min(100, ((daily.temperature_2m_min[idx] - scaleMin) / scaleSpan) * 100));
+    const widthPct = Math.max(8, Math.min(100 - leftPct, ((daily.temperature_2m_max[idx] - daily.temperature_2m_min[idx]) / scaleSpan) * 100));
+    const tripBadge = tripDayMap[isoDate]
+      ? `<span class="wx-trip-badge">${esc(tripDayMap[isoDate])}</span>`
+      : "";
+    return `
+      <div class="wx-day-row">
+        <div class="wx-day-left">
+          <div class="wx-day-title"><span>${esc(formatWxDayLabel(isoDate, todayIso))}</span>${tripBadge}</div>
+          <div class="wx-day-sub">${esc(info.en)} · ${esc(info.zh)}</div>
+        </div>
+        <div class="wx-day-mid">
+          ${WX_ICONS[info.icon](20)}
+          <span class="wx-rain-mini">${rain >= 10 ? `${Math.round(rain)}%` : ""}</span>
+        </div>
+        <div class="wx-day-right">
+          <span class="wx-t-lo">${tMin}°</span>
+          <div class="wx-range-track"><div class="wx-range-fill" style="left:${leftPct.toFixed(1)}%;width:${widthPct.toFixed(1)}%"></div></div>
+          <span class="wx-t-hi">${tMax}°</span>
+        </div>
+      </div>`;
+  }
+
+  function renderWeather() {
+    const container = document.getElementById("weather-content");
+    if (!container) return;
+    const refBtn = document.getElementById("btn-weather-refresh");
+    if (refBtn) {
+      refBtn.disabled = weatherState.loading;
+      refBtn.textContent = weatherState.loading ? "Loading…" : "↻ Refresh";
+    }
+
+    const cached = weatherState.cache;
+    if (!cached?.data) {
+      container.innerHTML = `<div class="wx-empty">${
+        weatherState.loading
+          ? "Loading Macau forecast from Open-Meteo…"
+          : weatherState.error
+          ? `Could not load weather (${esc(weatherState.error)}). Tap <strong>↻ Refresh</strong> when online.`
+          : "Tap <strong>↻ Refresh</strong> to load live Macau weather."
+      }</div>`;
+      return;
+    }
+
+    const data = cached.data;
+    const cur = data.current || {};
+    const hourly = data.hourly || {};
+    const daily = data.daily || {};
+    const curInfo = getWmoInfo(cur.weather_code, cur.is_day);
+    const updatedDt = new Date(cached.fetchedAt || Date.now());
+    const updStr = `${String(updatedDt.getHours()).padStart(2, "0")}:${String(updatedDt.getMinutes()).padStart(2, "0")}`;
+    const updBadge = `${navigator.onLine ? "Updated" : "Offline cache"} ${updStr}`;
+
+    // Find current hour index inside hourly.time
+    const curHourKey = String(cur.time || "").slice(0, 13);
+    let startIdx = (hourly.time || []).findIndex((t) => String(t).slice(0, 13) === curHourKey);
+    if (startIdx < 0) startIdx = 0;
+    const hourlyHtml = (hourly.time || [])
+      .slice(startIdx, startIdx + 24)
+      .map((tStr, i) => {
+        const idx = startIdx + i;
+        const hh = String(tStr).slice(11, 13) || "00";
+        const isNow = i === 0;
+        const hInfo = getWmoInfo(hourly.weather_code?.[idx], hourly.is_day?.[idx] ?? 1);
+        const temp = Math.round(hourly.temperature_2m?.[idx] ?? 0);
+        const rain = Math.round(hourly.precipitation_probability?.[idx] ?? 0);
+        return `
+          <div class="wx-hour-item${isNow ? " now" : ""}">
+            <span class="wx-hr-time">${isNow ? "Now" : `${hh}:00`}</span>
+            <span class="wx-hr-ico">${WX_ICONS[hInfo.icon](18)}</span>
+            <span class="wx-hr-temp">${temp}°</span>
+            <span class="wx-hr-rain${rain < 15 ? " empty" : ""}">${rain >= 15 ? `${rain}%` : "0%"}</span>
+          </div>`;
+      })
+      .join("");
+
+    // Global min/max across available daily forecast for temperature range bars
+    const allMins = (daily.temperature_2m_min || []).filter((v) => v != null);
+    const allMaxs = (daily.temperature_2m_max || []).filter((v) => v != null);
+    const scaleMin = allMins.length ? Math.min(...allMins) : 10;
+    const scaleMax = allMaxs.length ? Math.max(...allMaxs) : 25;
+    const scaleSpan = Math.max(4, scaleMax - scaleMin);
+
+    const todayIso = (daily.time || [])[0] || "";
+    const tripDayMap = {
+      "2026-12-26": "Day 1",
+      "2026-12-27": "Day 2",
+      "2026-12-28": "Day 3"
+    };
+
+    const rollingDates = (daily.time || []).slice(0, 3);
+    const rollingHtml = rollingDates
+      .map((d, idx) => renderWxDayRow(d, idx, daily, scaleMin, scaleSpan, tripDayMap, todayIso))
+      .join("");
+
+    const sunrise = daily.sunrise?.[0] ? String(daily.sunrise[0]).slice(11, 16) : "";
+    const sunset = daily.sunset?.[0] ? String(daily.sunset[0]).slice(11, 16) : "";
+
+    // Show highlighted Trip Days (Dec 26–28) card while pre-trip (any trip date outside rolling 3 days)
+    const tripIndices = (daily.time || [])
+      .map((d, idx) => ({ d, idx }))
+      .filter((x) => Boolean(tripDayMap[x.d]));
+    const anyTripOutsideRolling = tripIndices.some((x) => x.idx >= 3);
+
+    let tripCardHtml = "";
+    if (tripIndices.length > 0 && anyTripOutsideRolling) {
+      const minTrip = Math.min(...tripIndices.map((x) => daily.temperature_2m_min[x.idx]));
+      const maxRain = Math.max(...tripIndices.map((x) => Number(daily.precipitation_probability_max?.[x.idx] ?? 0)));
+      const tipCls = maxRain >= 50 ? " warn" : "";
+      const tipTextEn =
+        maxRain >= 50
+          ? `Rain risk (${Math.round(maxRain)}%) during your trip — pack compact umbrellas/raincoats for outdoor stops.`
+          : minTrip <= 15
+          ? `Chilly mornings/evenings (low ~${Math.round(minTrip)}°C) — layer light jackets for Fisherman’s Wharf & evening light shows.`
+          : `Mild winter weather (low ~${Math.round(minTrip)}°C) — light layers for daytime & a thin jacket after dusk.`;
+      tripCardHtml = `
+        <div class="card wx-trip-card" id="wx-trip-days">
+          <div class="card-title">
+            <span>Trip Days • Dec 26–28 · 行程三天</span>
+            <span class="wx-trip-pill">Pre-trip Preview</span>
+          </div>
+          <div class="wx-day-list">
+            ${tripIndices
+              .map(({ d, idx }) => renderWxDayRow(d, idx, daily, scaleMin, scaleSpan, tripDayMap, todayIso))
+              .join("")}
+          </div>
+          <div class="wx-tip${tipCls}">${esc(tipTextEn)}</div>
+        </div>`;
+    }
+
+    container.innerHTML = `
+      <div class="wx-hero" id="wx-hero">
+        <div class="wx-hero-top">
+          <span class="wx-loc">Macau Peninsula · 澳門半島</span>
+          <span class="wx-updated">${esc(updBadge)}</span>
+        </div>
+        <div class="wx-hero-main">
+          <div>
+            <div class="wx-temp-now">${Math.round(cur.temperature_2m ?? 0)}°</div>
+            <div class="wx-cond-block">
+              <div class="wx-cond-en">${esc(curInfo.en)}</div>
+              <div class="wx-cond-zh">${esc(curInfo.zh)}</div>
+            </div>
+          </div>
+          <div class="wx-hero-icon">${WX_ICONS[curInfo.icon](36)}</div>
+        </div>
+        <div class="wx-stats-grid">
+          <div class="wx-stat"><div class="wx-stat-lbl">Feels Like</div><div class="wx-stat-val">${Math.round(cur.apparent_temperature ?? cur.temperature_2m ?? 0)}°C</div></div>
+          <div class="wx-stat"><div class="wx-stat-lbl">Humidity</div><div class="wx-stat-val">${Math.round(cur.relative_humidity_2m ?? 0)}%</div></div>
+          <div class="wx-stat"><div class="wx-stat-lbl">Wind</div><div class="wx-stat-val">${Math.round(cur.wind_speed_10m ?? 0)} km/h</div></div>
+          <div class="wx-stat"><div class="wx-stat-lbl">Rain</div><div class="wx-stat-val">${Number(cur.precipitation ?? 0).toFixed(1)} mm</div></div>
+        </div>
+      </div>
+
+      <div class="card" id="wx-hourly">
+        <div class="card-title"><span>Next 24 Hours · 未來24小時</span></div>
+        <div class="wx-hourly-strip">${hourlyHtml}</div>
+      </div>
+
+      <div class="card" id="wx-rolling-3d">
+        <div class="card-title"><span>3-Day Forecast · 未來三日預報</span></div>
+        <div class="wx-day-list">${rollingHtml}</div>
+        ${sunrise || sunset ? `<div class="wx-day-meta-strip">${sunrise ? `<span>Sunrise 日出 <strong>${esc(sunrise)}</strong></span>` : ""}${sunset ? `<span>Sunset 日落 <strong>${esc(sunset)}</strong></span>` : ""}</div>` : ""}
+      </div>
+
+      ${tripCardHtml}
+
+      <div class="wx-foot">
+        <span>Data: Open-Meteo (cached offline)</span>
+        <a href="https://www.smg.gov.mo/en" target="_blank" rel="noopener">Macau SMG Warnings ↗</a>
+      </div>
+    `;
+  }
+
+  async function fetchWeather(force = false) {
+    if (!navigator.onLine) {
+      if (force) showToast("Offline — showing cached forecast");
+      renderWeather();
+      return;
+    }
+    if (weatherState.loading) return;
+    if (!force && weatherState.cache?.fetchedAt && Date.now() - weatherState.cache.fetchedAt < 15 * 60 * 1000) {
+      return;
+    }
+    weatherState.loading = true;
+    weatherState.error = "";
+    renderWeather();
+    try {
+      const basePlace = DATA.places[0] || { lat: 22.1947, lng: 113.5567 };
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${basePlace.lat}&longitude=${basePlace.lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset&timezone=Asia%2FMacau&forecast_days=7`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      weatherState.cache = { data, fetchedAt: Date.now() };
+      saveJson(WEATHER_CACHE_KEY, weatherState.cache);
+      weatherState.error = "";
+      if (force) showToast("Weather updated ✓");
+    } catch (err) {
+      weatherState.error = err?.message || "Network error";
+      if (force) showToast("Could not refresh weather");
+    } finally {
+      weatherState.loading = false;
+      renderWeather();
+    }
+  }
+
   /* -------------------- SECRET GITHUB GIST SYNC -------------------- */
   function isSyncConfigured() {
     return Boolean(state.sync.token && state.sync.gistId);
@@ -2249,6 +2504,8 @@
       showToast("Expense added! ✓");
     });
     document.getElementById("btn-export-csv").addEventListener("click", exportCsv);
+    const wxRefreshBtn = document.getElementById("btn-weather-refresh");
+    if (wxRefreshBtn) wxRefreshBtn.addEventListener("click", () => fetchWeather(true));
 
     // Modal close
     document.getElementById("modal-close").addEventListener("click", closeModal);
